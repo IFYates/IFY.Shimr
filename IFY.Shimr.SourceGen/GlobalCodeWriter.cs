@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis;
 
 namespace IFY.Shimr.SourceGen;
 
-internal class GlobalCodeWriter(SourceProductionContext context) : ICodeWriter
+internal class GlobalCodeWriter(SourceProductionContext context, Compilation compilation) : ICodeWriter
 {
     public const string SB_NAMESPACE = "IFY.Shimr";
     public const string SB_CLASSNAME = "ShimBuilder";
@@ -50,7 +50,7 @@ internal class GlobalCodeWriter(SourceProductionContext context) : ICodeWriter
         var code = new StringBuilder();
         foreach (var def in factoryDefs.Distinct())
         {
-            code.AppendLine($"            [typeof({def.FullTypeName})] = typeof({def.Name}),");
+            code.AppendLine($"            [typeof({def.Symbol.ToGenericName()})] = typeof({def.Name}{def.Symbol.GetGenericAritySuffix()}),");
         }
 
         writer.AppendFormat(SB_CLASS_CS, code);
@@ -63,7 +63,7 @@ namespace {EXT_NAMESPACE}
     using System.Linq;
     internal static partial class {EXT_CLASSNAME}
     {{{{
-        private static readonly System.Collections.Generic.Dictionary<System.Type, System.Collections.Generic.Dictionary<System.Type, System.Type>> _factoryMap = new System.Collections.Generic.Dictionary<System.Type, System.Collections.Generic.Dictionary<System.Type, System.Type>>
+        private static readonly System.Collections.Generic.Dictionary<System.Type, System.Collections.Concurrent.ConcurrentDictionary<System.Type, System.Type>> _factoryMap = new System.Collections.Generic.Dictionary<System.Type, System.Collections.Concurrent.ConcurrentDictionary<System.Type, System.Type>>
         {{{{
 {{1}}        }}}};
 
@@ -71,7 +71,7 @@ namespace {EXT_NAMESPACE}
         /// Shim an instance of an <cref name=""object""/> to <typeparamref name=""TInterface""/>.
         /// </summary>
         {{0}}[return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(instance))]
-        public static TInterface{{2}} Shim<TInterface>(this object instance) where TInterface : class
+        public static TInterface{{2}} Shim<TInterface>(this object{{2}} instance) where TInterface : class
         {{{{
             if (instance == null) return null;
             var interfaceType = typeof(TInterface).IsGenericType ? typeof(TInterface).GetGenericTypeDefinition() : typeof(TInterface);
@@ -79,14 +79,7 @@ namespace {EXT_NAMESPACE}
             {{{{
                 var instanceType = instance.GetType();
                 instanceType = instanceType.IsGenericType ? instanceType.GetGenericTypeDefinition() : instanceType;
-                if (!typeMap.TryGetValue(instanceType, out var factoryType))
-                {{{{
-                    factoryType = typeMap.FirstOrDefault(m => m.Key.IsAssignableFrom(instanceType)).Value;
-                    if (factoryType != null)
-                    {{{{
-                        typeMap.Add(instanceType, factoryType);
-                    }}}}
-                }}}}
+                var factoryType = typeMap.GetOrAdd(instanceType, static (t, map) => map.FirstOrDefault(m => m.Key.IsAssignableFrom(t)).Value, typeMap);
 
                 if (factoryType != null)
                 {{{{
@@ -135,11 +128,11 @@ namespace {EXT_NAMESPACE}
             .Distinct().ToArray();
         foreach (var shim in shimCombos.GroupBy(s => s.Definition))
         {
-            code.AppendLine($"            [typeof({shim.Key.Symbol.ToGenericName()})] = new System.Collections.Generic.Dictionary<System.Type, System.Type>")
+            code.AppendLine($"            [typeof({shim.Key.Symbol.ToGenericName()})] = new System.Collections.Concurrent.ConcurrentDictionary<System.Type, System.Type>")
                 .AppendLine("            {");
             foreach (var binding in shim.GroupBy(s => s.Target).Select(g => g.First()))
             {
-                code.AppendLine($"                [typeof({binding.Target.Symbol.ToGenericName()})] = typeof({binding.ClassName}{(binding.Target.Symbol is INamedTypeSymbol { IsGenericType: true } ? "<>" : null)}),");
+                code.AppendLine($"                [typeof({binding.Target.Symbol.ToGenericName()})] = typeof({binding.ClassName}{binding.Target.Symbol.GetGenericAritySuffix()}),");
             }
             code.AppendLine("            },");
         }
@@ -151,8 +144,8 @@ namespace {EXT_NAMESPACE}
 
     private readonly StringBuilder _code = new();
 
-    public bool HasNullableAttributes { get; } = true; // TODO: context.Compilation.GetTypeByMetadataName("System.Diagnostics.CodeAnalysis.NotNullIfNotNullAttribute") != null;
-    public bool HasStackTraceHiddenAttribute { get; } = true; // TODO: context.Compilation.GetTypeByMetadataName("System.Diagnostics.StackTraceHiddenAttribute") != null;
+    public bool HasNullableAttributes { get; } = compilation.GetTypeByMetadataName("System.Diagnostics.CodeAnalysis.NotNullIfNotNullAttribute") != null;
+    public bool HasStackTraceHiddenAttribute { get; } = compilation.GetTypeByMetadataName("System.Diagnostics.StackTraceHiddenAttribute") != null;
 
     public void Append(string value)
         => _code.Append(value);
@@ -165,7 +158,7 @@ namespace {EXT_NAMESPACE}
     {
         var code = _code.ToString();
         _code.Clear();
-        context.AddSource(name, $"// Generated at {DateTime.Now:O}\r\n{code}");
+        context.AddSource(name, code);
         Diag.WriteOutput($"/** File: {name} **/\r\n{code}");
     }
 }

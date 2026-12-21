@@ -3,201 +3,190 @@ using IFY.Shimr.SourceGen.Models.Bindings;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using System.Collections.Concurrent;
 
 namespace IFY.Shimr.SourceGen.CodeAnalysis;
 
 /// <summary>
 /// Finds all uses of 'ObjectExtensions.Shim&lt;T&gt;(object)' extension method and 'ObjectExtensions.Create&lt;T&gt;()'.
 /// </summary>
-internal class ShimResolver : ISyntaxContextReceiver
+internal class ShimResolver
 {
-    private readonly ConcurrentDictionary<string, IShimDefinition> _pool = [];
+    private readonly Dictionary<string, IShimDefinition> _pool = [];
     public IEnumerable<IShimDefinition> Definitions => _pool.Values;
 
     // TODO: only generate each shim once
 
-    // Identify all Shim<>() usages
-    public bool FindShimMethods(SyntaxNode node, CancellationToken cancellationToken)
+    // Identify Shim<T>() and IgnoreMissingMembers<T>() usages.
+    public static bool FindShimMethods(SyntaxNode node, CancellationToken cancellationToken)
     {
-        // Only process Shim<T>() invocations
         return !cancellationToken.IsCancellationRequested
             && node is InvocationExpressionSyntax invokeExpr
             && invokeExpr.Expression is MemberAccessExpressionSyntax membAccessExpr
-            && invokeExpr.ArgumentList.Arguments.Count <= 0
             && membAccessExpr.Name is GenericNameSyntax name
             && name.TypeArgumentList.Arguments.Count == 1
-            && name.Identifier.ValueText == "Shim";
-        // TODO: ensure ()?
+            && name.Identifier.ValueText is "Shim" or "IgnoreMissingMembers";
     }
 
+    public static bool FindStaticShimDefinitions(SyntaxNode node, CancellationToken cancellationToken)
+        => !cancellationToken.IsCancellationRequested && node is InterfaceDeclarationSyntax;
+
     // Create instance definition from code
-    public InstanceShimDefinition ProcessShimMethods(GeneratorSyntaxContext context, CancellationToken cancellationToken)
+    public InstanceShimDefinition? ProcessShimMethods(InvocationExpressionSyntax invokeExpr, SemanticModel semanticModel)
     {
-        if (cancellationToken.IsCancellationRequested)
-        {
-            return null!;
-        }
+        var membAccessExpr = (MemberAccessExpressionSyntax)invokeExpr.Expression;
+        var genericName = (GenericNameSyntax)membAccessExpr.Name;
+        var argType = genericName.TypeArgumentList.Arguments[0];
 
-        var membAccessExpr = (MemberAccessExpressionSyntax)((InvocationExpressionSyntax)context.Node).Expression;
-        var argType = ((GenericNameSyntax)membAccessExpr.Name).TypeArgumentList.Arguments[0];
-
-        // Only look at reference to ShimBuilder or generated coded (null)
-        var memberSymbolInfo = context.SemanticModel.GetSymbolInfo(membAccessExpr.Name);
+        var memberSymbolInfo = semanticModel.GetSymbolInfo(membAccessExpr.Name);
         if (memberSymbolInfo.Symbol != null
-            && memberSymbolInfo.Symbol.ContainingType.ToDisplayString() != GlobalCodeWriter.EXT_CLASSNAMEFULL)
+            && memberSymbolInfo.Symbol.ContainingType.ToDisplayString() is not GlobalCodeWriter.EXT_CLASSNAMEFULL
+                and not "IFY.Shimr.ShimBuilder"
+                and not "IFY.Shimr.Extensions.ShimBuilder")
         {
-            return null!;
+            return null;
         }
 
         // Arg type info
-        var argTypeInfo = context.SemanticModel.GetTypeInfo(argType).Type;
+        var argTypeInfo = semanticModel.GetTypeInfo(argType).Type;
         if (argTypeInfo?.TypeKind != TypeKind.Interface)
         {
-            // TODO: Errors.NonInterfaceError(context.Node, argTypeInfo);
-            return null!;
+            // TODO: Errors.NonInterfaceError(invokeExpr, argTypeInfo);
+            return null;
+        }
+
+        if (genericName.Identifier.ValueText == "IgnoreMissingMembers")
+        {
+            var ignored = GetOrCreateShim(argTypeInfo);
+            ignored.IgnoreMissingMembers = true;
+            return ignored;
         }
 
         // Underlying type info
-        var targetType = context.SemanticModel.GetTypeInfo(membAccessExpr.Expression).Type;
+        ITypeSymbol? targetType;
+        if (invokeExpr.ArgumentList.Arguments.Count == 1)
+        {
+            targetType = semanticModel.GetTypeInfo(invokeExpr.ArgumentList.Arguments[0].Expression).Type;
+        }
+        else
+        {
+            targetType = semanticModel.GetTypeInfo(membAccessExpr.Expression).Type;
+        }
         if (targetType?.ToDisplayString() is null or "object")
         {
-            // TODO: Errors.NoTypeWarning(context.Node, targetType);
-            return null!;
+            // TODO: Errors.NoTypeWarning(invokeExpr, targetType);
+            return null;
         }
 
         // Register shim type
-        var key = argTypeInfo.ToDisplayString();
-        if (_pool.GetOrAdd(key, _ => new InstanceShimDefinition(argTypeInfo)) is not InstanceShimDefinition shim)
+        if (GetOrCreate(argTypeInfo, false) is not InstanceShimDefinition shim)
         {
             // TODO: ?
             Diag.WriteOutput("// Got factory as instance shim: " + argTypeInfo.ToDisplayString());
-            return null!;
+            return null;
         }
         shim.AddTarget(targetType);
         return shim;
     }
 
-
-
-
     public IShimDefinition GetOrCreate(ITypeSymbol interfaceType, bool asFactory)
     {
-        lock (_pool)
+        var key = interfaceType.ToFullName();
+        if (!_pool.TryGetValue(key, out var shim))
         {
-            var key = interfaceType.ToDisplayString();
-            var shim = _pool.GetOrAdd(key, _ =>
-            {
-                return !asFactory
-                    ? new InstanceShimDefinition(interfaceType)
-                    : new ShimFactoryDefinition(interfaceType);
-            });
-            if (!asFactory && shim is not InstanceShimDefinition)
-            {
-                Diag.WriteOutput("// Got factory as instance shim: " + interfaceType.ToDisplayString());
-            }
-            return shim;
+            shim = !asFactory
+                ? new InstanceShimDefinition(interfaceType)
+                : new ShimFactoryDefinition(interfaceType);
+            _pool[key] = shim;
         }
+        if (!asFactory && shim is not InstanceShimDefinition)
+        {
+            Diag.WriteOutput("// Got factory as instance shim: " + interfaceType.ToDisplayString());
+        }
+        return shim;
     }
     public InstanceShimDefinition GetOrCreateShim(ITypeSymbol interfaceType)
         => (InstanceShimDefinition)GetOrCreate(interfaceType, false);
     public ShimFactoryDefinition GetOrCreateFactory(ITypeSymbol interfaceType)
         => (ShimFactoryDefinition)GetOrCreate(interfaceType, true);
 
-    public void OnVisitSyntaxNode(GeneratorSyntaxContext context)
-    {
-        try
-        {
-            _ = false//handleShimMethodCall(context)
-                || handleStaticShim(context);
-        }
-        catch (Exception ex)
-        {
-            var err = $"{ex.GetType().FullName}: {ex.Message}\r\n{ex.StackTrace}";
-            Diag.WriteOutput($"// ERROR: {err}");
-            // TODO: Errors.CodeGenError(ex);
-        }
-    }
-
     // StaticShimAttribute(Type)
-    private bool handleStaticShim(GeneratorSyntaxContext context)
+    public void ProcessStaticShim(InterfaceDeclarationSyntax interfaceDeclaration, SemanticModel semanticModel)
     {
-        // Check every interface for direct attributes or attributes on members
-        if (context.Node is not InterfaceDeclarationSyntax interfaceDeclaration)
-        {
-            return false;
-        }
-
         // Factory interface type
-        var factoryType = context.SemanticModel.GetDeclaredSymbol(interfaceDeclaration)!;
+        var factoryType = semanticModel.GetDeclaredSymbol(interfaceDeclaration);
+        if (factoryType == null)
+        {
+            return;
+        }
 
         // Get StaticShimAttribute(Type) on interface (currently only 1)
-        var interfaceAttr = interfaceDeclaration.GetAttribute<StaticShimAttribute>(context.SemanticModel);
+        var interfaceAttr = factoryType.GetAttribute<StaticShimAttribute>();
+        var interfaceTargetType = interfaceAttr != null ? StaticShimAttribute.GetArgument(interfaceAttr) : null;
         if (interfaceAttr != null)
         {
             GetOrCreateFactory(factoryType);
         }
 
-        // Find StaticShimAttribute(Type) on members (currently only 1 per member)
-        foreach (var member in interfaceDeclaration.Members.Where(m => m is PropertyDeclarationSyntax or MethodDeclarationSyntax))
+        foreach (var member in factoryType.GetMembers())
         {
-            var memberAttr = member.GetAttribute<StaticShimAttribute>(context.SemanticModel);
-            if (memberAttr != null)
+            if (member is not (IPropertySymbol or IMethodSymbol))
+            {
+                continue;
+            }
+
+            // Find StaticShimAttribute(Type) on members (currently only 1 per member)
+            var memberAttr = member.GetAttribute<StaticShimAttribute>();
+            if (memberAttr != null && member.GetAttribute<ConstructorShimAttribute>() == null)
             {
                 // Get type argument from attribute
-                var typeArg = memberAttr.GetAttributeTypeParameter(context.SemanticModel);
+                var typeArg = StaticShimAttribute.GetArgument(memberAttr);
                 if (typeArg?.ToDisplayString() is null or "object")
                 {
-                    // TODO: Errors.NoTypeWarning(context.Node, typeArg);
+                    // TODO: Errors.NoTypeWarning(interfaceDeclaration, typeArg);
                     continue;
                 }
                 if (typeArg.TypeKind == TypeKind.Interface)
                 {
-                    // TODO: Errors.InterfaceUseError(context.Node, typeArg);
+                    // TODO: Errors.InterfaceUseError(interfaceDeclaration, typeArg);
                     continue;
                 }
 
-                var singleMember = context.SemanticModel.GetDeclaredSymbol(member)!;
-                GetOrCreateFactory(factoryType)
-                    .SetMemberType(singleMember, typeArg);
-            }
-        }
-
-        // Find ConstructorShimAttribute(Type) on members (currently only 1 per member)
-        foreach (var method in interfaceDeclaration.Members.OfType<MethodDeclarationSyntax>())
-        {
-            var memberAttr = method.GetAttribute<ConstructorShimAttribute>(context.SemanticModel);
-            if (memberAttr != null)
-            {
-                // Get type argument from member attribute or StaticShimAttribute on interface
-                var typeArg = memberAttr.GetAttributeTypeParameter(context.SemanticModel)
-                    ?? interfaceAttr?.GetAttributeTypeParameter(context.SemanticModel);
-                if (typeArg?.ToDisplayString() is null or "object")
-                {
-                    // TODO: Errors.NoTypeWarning(context.Node, typeArg);
-                    continue;
-                }
-                if (typeArg.TypeKind == TypeKind.Interface)
-                {
-                    // TODO: Errors.InterfaceUseError(context.Node, typeArg);
-                    continue;
-                }
-
-                // Check return type is valid
-                var member = context.SemanticModel.GetDeclaredSymbol(method);
-                if (member?.ReturnType == null || (!member.ReturnType.IsMatch(typeArg) && member.ReturnType.TypeKind != TypeKind.Interface))
-                {
-                    // TODO: Errors.InvalidReturnTypeError(method.ReturnType, method.Identifier.Text /* TODO: full signature */, member?.ReturnType?.ToDisplayString() ?? "Unknown");
-                    continue;
-                }
-
-                // Register shim factory
                 GetOrCreateFactory(factoryType)
                     .SetMemberType(member, typeArg);
             }
-        }
 
-        return true;
+            // Find ConstructorShimAttribute(Type) on methods (currently only 1 per member)
+            if (member is IMethodSymbol methodSymbol)
+            {
+                var ctorAttr = methodSymbol.GetAttribute<ConstructorShimAttribute>();
+                if (ctorAttr != null)
+                {
+                    // Get type argument from member attribute or StaticShimAttribute on interface
+                    var typeArg = ConstructorShimAttribute.GetArgument(ctorAttr) ?? interfaceTargetType;
+                    if (typeArg?.ToDisplayString() is null or "object")
+                    {
+                        // TODO: Errors.NoTypeWarning(interfaceDeclaration, typeArg);
+                        continue;
+                    }
+                    if (typeArg.TypeKind == TypeKind.Interface)
+                    {
+                        // TODO: Errors.InterfaceUseError(interfaceDeclaration, typeArg);
+                        continue;
+                    }
+
+                    // Check return type is valid
+                    if (methodSymbol.ReturnType == null || (!methodSymbol.ReturnType.IsMatch(typeArg) && methodSymbol.ReturnType.TypeKind != TypeKind.Interface))
+                    {
+                        // TODO: Errors.InvalidReturnTypeError(...);
+                        continue;
+                    }
+
+                    // Register shim factory
+                    GetOrCreateFactory(factoryType)
+                        .SetMemberType(methodSymbol, typeArg);
+                }
+            }
+        }
     }
 
     /// <summary>

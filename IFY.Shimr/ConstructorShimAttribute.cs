@@ -31,7 +31,7 @@ public class ConstructorShimAttribute : StaticShimAttribute
     internal static new ITypeSymbol? GetArgument(AttributeData attribute)
     {
         return attribute.ConstructorArguments.Length == 1
-            ? (ITypeSymbol)attribute.ConstructorArguments[0].Value!
+            ? attribute.ConstructorArguments[0].Value as ITypeSymbol
             : null;
     }
 #endif

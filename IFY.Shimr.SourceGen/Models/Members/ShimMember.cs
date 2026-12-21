@@ -28,34 +28,46 @@ internal abstract class ShimMember : IMember
     public sealed class ShimEventMember(IShimDefinition shim, IEventSymbol symbol)
         : ShimMember(shim, symbol, MemberType.Event)
     {
-        private const string EVENT_CS = "            public event {0} {1} {{"
-            + " add {{ _inst.{2} += value; }}"
-            + " remove {{ _inst.{2} -= value; }}"
+        private const string EVENT_CS = "            {0}event {1} {2}{3} {{"
+            + " add {{ {4}.{5} += value; }}"
+            + " remove {{ {4}.{5} -= value; }}"
             + " }}";
 
         public override ITypeSymbol? ReturnType { get; } = symbol.Type;
 
         public override void GenerateCode(StringBuilder code, ShimMemberBinding binding)
         {
-            code.AppendFormat(EVENT_CS, ReturnType?.ToDisplayString() ?? "void", Name, TargetName);
+            var callee = binding.GetMemberCallee(this);
+            code.AppendFormat(
+                EVENT_CS,
+                !IsExplicit ? "public " : null,
+                ReturnType.ToTypeName(),
+                IsExplicit ? ContainingType.ToFullName() + "." : null,
+                Name,
+                callee,
+                TargetName);
+            code.AppendLine();
         }
     }
 
     public sealed class ShimIndexerMember(IShimDefinition shim, IPropertySymbol symbol)
         : ShimPropertyMember(shim, symbol, MemberType.Indexer)
     {
-        public string IndexerArgType { get; } = symbol.Parameters[0].Type.ToString();
-        public string IndexerArgName { get; } = symbol.Parameters[0].Name;
+        public MemberParameter[] IndexerParameters { get; }
+            = symbol.Parameters.Select(p => new MemberParameter(p)).ToArray();
+
+        public string IndexerArgSignature => string.Join(", ", IndexerParameters.Select(p => p.ToString()));
+        public string IndexerArgNames => string.Join(", ", IndexerParameters.Select(p => p.GetTargetArgumentCode()));
 
         public override void GenerateCode(StringBuilder code, ShimMemberBinding binding)
         {
             var codeArgs = new[]
             {
                 !IsExplicit ? "public " : null,
-                ReturnType?.ToDisplayString() ?? "void",
+                ReturnType.ToTypeName(),
                 IsExplicit ? Symbol.ContainingType.ToFullName() + "." : null,
-                $"this[{IndexerArgType} {IndexerArgName}]",
-                $"{binding.GetMemberCallee(this)}[{IndexerArgName}]",
+                $"this[{IndexerArgSignature}]",
+                $"{binding.GetMemberCallee(this)}[{IndexerArgNames}]",
                 GetShimCode(binding.TargetMember),
                 GetUnshimCode("value", binding.TargetMember),
             };
@@ -94,7 +106,8 @@ internal abstract class ShimMember : IMember
                 code.Append("public ");
             }
 
-            if (((IParameterisedMember)binding.TargetMember).Parameters.Length == 0
+            if (!IsExplicit
+                && Parameters.Length == 0
                 && Name is nameof(ToString) or nameof(GetHashCode))
             {
                 code.Append("override ");
@@ -107,7 +120,7 @@ internal abstract class ShimMember : IMember
                 whereClause = symbol.TypeParameters.ToWhereClause();
             }
 
-            code.Append($"{ReturnType?.ToDisplayString() ?? "void"} {name}{defTypeArgs}(")
+            code.Append($"{ReturnType.ToTypeName()} {name}{defTypeArgs}(")
                 .Append(string.Join(", ", Parameters.Select(p => p.ToString())))
                 .Append($"){whereClause} => ");
             AddInvocationCode(code, binding, defTypeArgs);
@@ -159,7 +172,7 @@ internal abstract class ShimMember : IMember
             = symbol.SetMethod?.DeclaredAccessibility == Accessibility.Public
             && symbol.SetMethod?.IsInitOnly == false;
         public bool IsInit { get; }
-            = symbol.GetMethod?.DeclaredAccessibility == Accessibility.Public
+            = symbol.SetMethod?.DeclaredAccessibility == Accessibility.Public
             && symbol.SetMethod?.IsInitOnly == true;
 
         protected const string PROP_CS = "            {0}{1} {2}{3} {{";
@@ -172,7 +185,7 @@ internal abstract class ShimMember : IMember
             var codeArgs = new[]
             {
                 !IsExplicit ? "public " : null,
-                ReturnType?.ToDisplayString() ?? "void",
+                ReturnType.ToTypeName(),
                 IsExplicit ? Symbol.ContainingType.ToFullName() + "." : null,
                 Name,
                 $"{binding.GetMemberCallee(this)}.{binding.TargetMember.Name}",
@@ -282,16 +295,19 @@ internal abstract class ShimMember : IMember
             return str;
         }
 
-        // Array shim
+        // Array / enumerable shim
         if (ReturnType!.IsEnumerable(out var returnElementType)
             && targetMember.ReturnType!.IsEnumerable(out var targetElementType)
             && !returnElementType!.IsMatchable(targetElementType))
         {
-            return $"{str}.Select(e => e.Shim<{returnElementType!.ToDisplayString()}>()).ToArray()";
+            var selectCode = $"{str}.Select(e => e.Shim<{returnElementType!.ToFullName()}>())";
+            return ReturnType is IArrayTypeSymbol
+                ? $"{selectCode}.ToArray()"
+                : selectCode;
         }
 
         // Only shim if it's an interface
-        return ReturnType!.TypeKind != TypeKind.Interface ? str : $"{str}.Shim<{ReturnType.ToDisplayString()}>()";
+        return ReturnType!.TypeKind != TypeKind.Interface ? str : $"{str}.Shim<{ReturnType.ToFullName()}>()";
     }
     public string GetUnshimCode(string name, TargetMember target)
     {
@@ -300,11 +316,15 @@ internal abstract class ShimMember : IMember
             return name;
         }
 
-        if (target.ReturnType!.IsEnumerable(out _))
+        if (target.ReturnType!.IsEnumerable(out var targetElement))
         {
-            return $"({target.ReturnType!.ToDisplayString()})((System.Collections.Generic.IEnumerable<IShim>){name}).Unshim()";
+            if (target.ReturnType is Microsoft.CodeAnalysis.IArrayTypeSymbol)
+            {
+                return $"((System.Collections.Generic.IEnumerable<IShim>){name}).Unshim<{targetElement!.ToFullName()}>().ToArray()";
+            }
+            return $"((System.Collections.Generic.IEnumerable<IShim>){name}).Unshim<{targetElement!.ToFullName()}>()";
         }
-        return $"({target.ReturnType!.ToDisplayString()})((IShim){name}).Unshim()";
+        return $"({target.ReturnType!.ToFullName()})((IShim){name}).Unshim()";
     }
 
     public virtual bool IsMatch(IMember member)

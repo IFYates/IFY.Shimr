@@ -12,7 +12,7 @@ internal class ShimTarget(ITypeSymbol symbol)
 {
     public ITypeSymbol Symbol { get; } = symbol;
     public string FullTypeName { get; } = symbol.ToFullName();
-    public string Name { get; } = $"{symbol.ContainingNamespace?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Hash()}_{symbol.ToClassName().Replace('.', '_')}";
+    public string Name { get; } = $"{symbol.ContainingNamespace?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Hash()}_{symbol.ToClassName().Replace('.', '_')}{(symbol is INamedTypeSymbol { Arity: > 0 } n ? $"_{n.Arity}" : null)}";
     public bool IsValueType { get; } = symbol.IsValueType;
 
     public virtual IBinding GetBinding(ShimMember shimMember, TargetMember targetMember, ShimTarget? target = null)

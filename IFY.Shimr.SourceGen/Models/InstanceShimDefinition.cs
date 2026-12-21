@@ -13,6 +13,7 @@ internal class InstanceShimDefinition : IShimDefinition
     public string FullTypeName { get; }
     public string Name { get; }
     public ShimMember[] Members { get; }
+    public bool IgnoreMissingMembers { get; set; }
 
     public InstanceShimDefinition(ITypeSymbol symbol)
     {
@@ -22,21 +23,19 @@ internal class InstanceShimDefinition : IShimDefinition
 
         Symbol = (INamedTypeSymbol)symbol;
         FullTypeName = symbol.ToFullName();
-        Name = $"{symbol.ContainingNamespace.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Hash()}_{symbol.ToClassName().Replace('.', '_')}";
+        var arity = Symbol.Arity > 0 ? $"_{Symbol.Arity}" : null;
+        Name = $"{symbol.ContainingNamespace.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Hash()}_{symbol.ToClassName().Replace('.', '_')}{arity}";
     }
 
     public ShimTarget AddTarget(ITypeSymbol symbol)
     {
-        lock (_targets)
+        var key = symbol.ToFullName();
+        if (!_targets.TryGetValue(key, out var target))
         {
-            var key = symbol.ToDisplayString();
-            if (!_targets.TryGetValue(key, out var target))
-            {
-                target = new(symbol);
-                _targets.Add(key, target);
-            }
-            return target;
+            target = new(symbol);
+            _targets.Add(key, target);
         }
+        return target;
     }
 
     private const string OUTER_CLASS_PRE_CS = $@"namespace {GlobalCodeWriter.EXT_NAMESPACE}
@@ -119,9 +118,14 @@ internal class InstanceShimDefinition : IShimDefinition
                 {
                     if (member.Proxy == null)
                     {
-                        // TODO: optional, as per 'IgnoreMissingMembers'
-                        // TODO: register NotImplemented binding
-                        Diag.WriteOutput($"//// No match: {target.FullTypeName}.{member.TargetName} for {member.Type} {member.Definition.FullTypeName}.{member.Name}");
+                        if (IgnoreMissingMembers)
+                        {
+                            allBindings.Add(new MissingMemberBinding(this, target, member));
+                        }
+                        else
+                        {
+                            Diag.WriteOutput($"//// No match: {target.FullTypeName}.{member.TargetName} for {member.Type} {member.Definition.FullTypeName}.{member.Name}");
+                        }
                         // TODO: errors.NoMemberError(target.Symbol, member.Symbol);
                     }
                     continue;

@@ -30,12 +30,12 @@ internal class MemberParameter
         return UnderlyingType == null
             ? Name
             : UnderlyingElementType != null
-            ? $"{Name}.Unshim<{UnderlyingElementType.ToDisplayString()}>()"
-            : $"({UnderlyingType.ToDisplayString()})((IShim){Name}).Unshim()";
+            ? $"{Name}.Unshim<{UnderlyingElementType.ToFullName()}>()"
+            : $"({UnderlyingType.ToFullName()})((IShim){Name}).Unshim()";
     }
 
     public override string ToString()
-        => $"{Type.ToDisplayString()} {Name}";
+        => $"{Type.ToFullName()} {Name}";
 
     public void RegisterOverride(ShimResolver shimResolver)
     {

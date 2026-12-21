@@ -5,7 +5,11 @@ namespace IFY.Shimr.Extensions;
 /// <summary>
 /// Useful extension methods, in separate namespace to reduce pollution.
 /// </summary>
+#if SHIMR_SG
+internal static class ObjectExtensions
+#else
 public static class ObjectExtensions
+#endif
 {
     #region CreateProxy
 

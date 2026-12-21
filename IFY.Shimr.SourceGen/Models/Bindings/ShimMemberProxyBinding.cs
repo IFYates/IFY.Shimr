@@ -1,4 +1,6 @@
-﻿using IFY.Shimr.SourceGen.Models.Members;
+﻿using IFY.Shimr.SourceGen.CodeAnalysis;
+using IFY.Shimr.SourceGen.Models.Members;
+using Microsoft.CodeAnalysis;
 
 namespace IFY.Shimr.SourceGen.Models.Bindings;
 
@@ -12,26 +14,25 @@ namespace IFY.Shimr.SourceGen.Models.Bindings;
 internal class ShimMemberProxyBinding(ShimMember shimMember, ShimTarget target, TargetMember proxyMember, TargetMember? targetMember)
     : ShimMemberBinding(shimMember, proxyMember, target)
 {
-    private const string PROXY_MEMBER_RECURSIVE_CS = @"            private static readonly System.Threading.ThreadLocal<bool> _isRecursing{1} = new();
-            public {0} {1}({2})
+    private const string PROXY_MEMBER_RECURSIVE_CS = @"            [System.ThreadStatic]
+            private static bool _isRecursing_{14};
+            public {0} {1}{15}({2}){16}
             {{
-                if (_isRecursing{1}.Value)
+                if (_isRecursing_{14})
                 {{
-                    {10}(({9})((IShim)this).Unshim()).{12}({7}){8};
-                    return{11};
+                    {10}(({9})((IShim)this).Unshim()).{12}{15}({13}){8};{11}
                 }}
-                _isRecursing{1}.Value = true;
+                _isRecursing_{14} = true;
                 try
                 {{
-                    {10}{3}.{4}({5}{6}{7}){8};
+                    {10}{3}.{4}{15}({5}{6}{7}){8};
                 }}
                 finally
                 {{
-                    _isRecursing{1}.Value = false;
+                    _isRecursing_{14} = false;
                 }}
-                return{11};
             }}";
-    private const string PROXY_MEMBER_CS = @"            public {0} {1}({2}) => {3}.{4}({5}{6}{7}){8};";
+    private const string PROXY_MEMBER_CS = @"            public {0} {1}{15}({2}){16} => {3}.{4}{15}({5}{6}{7}){8};";
 
     public override void GenerateCode(ICodeWriter writer)
     {
@@ -55,24 +56,36 @@ internal class ShimMemberProxyBinding(ShimMember shimMember, ShimTarget target, 
     {
         var proxyMethod = (IParameterisedMember)TargetMember;
         var hasThisParam = methodMember.FirstParameterIsInstance(proxyMethod);
-        var proxyParams = hasThisParam ? proxyMethod.Parameters.Skip(1) : proxyMethod.Parameters;
+        var proxyParams = hasThisParam ? proxyMethod.Parameters.Skip(1).ToArray() : proxyMethod.Parameters;
         var isVoid = ShimMember.ReturnType?.ToDisplayString() is null or "void";
+        var methodSymbol = methodMember.Symbol as IMethodSymbol;
+        var defTypeArgs = methodSymbol is { IsGenericMethod: true } ? methodSymbol.TypeParameters.ToTypeParameterList() : null;
+        var whereClause = methodSymbol is { IsGenericMethod: true } ? methodSymbol.TypeParameters.ToWhereClause() : null;
+        var recursionFieldSuffix = methodMember.Symbol.GetMemberUniqueName().Hash();
+
+        var proxyArgs = string.Join(", ", methodMember.Parameters.Select((p, idx) =>
+            idx < proxyParams.Length ? p.GetTargetArgumentCode() : p.Name));
+        var targetArgs = string.Join(", ", methodMember.Parameters.Select(p => p.GetTargetArgumentCode()));
 
         var codeArgs = new[]
         {
-            !isVoid ? ShimMember.ReturnType?.ToDisplayString() : "void",
+            !isVoid ? ShimMember.ReturnType.ToTypeName() : "void",
             ShimMember.Name,
             string.Join(", ", methodMember.Parameters.Select(p => p.ToString())),
             GetMemberCallee(methodMember),
             TargetMember.Name,
             hasThisParam ? "this" : null,
-            hasThisParam && proxyParams.Any() ? ", " : null,
-            string.Join(", ", proxyParams.Select(p => p.GetTargetArgumentCode()).ToArray()),
+            hasThisParam && proxyParams.Length > 0 ? ", " : null,
+            proxyArgs,
             methodMember.GetShimCode(TargetMember),
             Target.FullTypeName,
-            !isVoid ? "var result = " : null,
-            !isVoid ? " result" : null,
-            targetMember?.Name ?? ShimMember.Name
+            !isVoid ? "return " : null,
+            isVoid ? " return;" : null,
+            targetMember?.Name ?? ShimMember.Name,
+            targetArgs,
+            recursionFieldSuffix,
+            defTypeArgs,
+            whereClause
         };
 
         // TODO: ICodeWriter.HasStackTraceHiddenAttribute

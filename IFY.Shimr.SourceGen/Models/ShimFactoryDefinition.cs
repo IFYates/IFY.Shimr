@@ -23,7 +23,8 @@ internal class ShimFactoryDefinition : IShimDefinition
 
         Symbol = (INamedTypeSymbol)symbol;
         FullTypeName = symbol.ToFullName();
-        Name = $"ShimFactory__{symbol.ContainingNamespace.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Hash()}_{symbol.ToClassName().Replace('.', '_')}";
+        var arity = Symbol.Arity > 0 ? $"_{Symbol.Arity}" : null;
+        Name = $"ShimFactory__{symbol.ContainingNamespace.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Hash()}_{symbol.ToClassName().Replace('.', '_')}{arity}";
 
         var members = symbol.GetAllMembers();
         Members = members.Select(m => ShimMember.Parse(m, this, members))

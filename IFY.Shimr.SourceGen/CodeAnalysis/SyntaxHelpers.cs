@@ -56,7 +56,11 @@ internal static class SyntaxHelpers
             }
             else if (!getBaseSymbol(match).Equals(getBaseSymbol(member), SymbolEqualityComparer.Default))
             {
-                members.Add($"{key}.{member.ContainingType.ToFullName()}", member);
+                var qualifiedKey = $"{key}.{member.ContainingType.ToFullName()}";
+                if (!members.ContainsKey(qualifiedKey))
+                {
+                    members.Add(qualifiedKey, member);
+                }
             }
         }
 
@@ -87,37 +91,6 @@ internal static class SyntaxHelpers
         return symbol?.GetAttributes()
             .FirstOrDefault(a => a.AttributeClass?.IsType<T>() == true);
     }
-    public static AttributeSyntax? GetAttribute<T>(this MemberDeclarationSyntax member, SemanticModel semanticModel)
-        where T : Attribute
-    {
-        if (!_attributeTypeSymbol.TryGetValue(typeof(T), out var attrSymbol))
-        {
-            attrSymbol = semanticModel.Compilation.GetTypeByMetadataName(typeof(T).FullName)!;
-            _attributeTypeSymbol[typeof(T)] = attrSymbol;
-        }
-        return member.AttributeLists
-            .SelectMany(al => al.Attributes)
-            .Where(a => semanticModel.GetTypeInfo(a).Type?.IsMatch(attrSymbol) == true)
-            .SingleOrDefault();
-    }
-    private static readonly Dictionary<Type, ITypeSymbol> _attributeTypeSymbol = [];
-
-    /// <summary>
-    /// Get the 'Type' that is represented by a 'typeof()' constant on the only constructor argument of <param name="attr"/>.
-    /// </summary>
-    /// <Example>[Attribute(typeof(T))]</Example>
-    public static ITypeSymbol? GetAttributeTypeParameter(this AttributeSyntax attr, SemanticModel semanticModel)
-    {
-        var nodes = attr.ChildNodes().ToArray();
-        if (nodes.Length != 2
-            || nodes[1] is not AttributeArgumentListSyntax argList
-            || argList.Arguments.Count != 1
-            || argList.Arguments[0].Expression is not TypeOfExpressionSyntax typeOf)
-        {
-            return null;
-        }
-        return semanticModel.GetTypeInfo(typeOf.Type).Type;
-    }
 
     public static string GetMemberUniqueName(this ISymbol member, bool includeContainingType = false)
     {
@@ -126,11 +99,14 @@ internal static class SyntaxHelpers
         {
             IEventSymbol => $"E:{containingType}{member.Name}",
             IFieldSymbol => $"F:{containingType}{member.Name}",
-            IMethodSymbol method => $"M:{containingType}{member.Name}({string.Join(", ", method.Parameters.Select(p => p.Type.ToFullName()))})",
+            IMethodSymbol method => $"M:{containingType}{member.Name}{(method.Arity > 0 ? $"`{method.Arity}" : null)}({string.Join(", ", method.Parameters.Select(formatParam))})",
             IPropertySymbol { IsIndexer: false } => $"P:{containingType}{member.Name}",
-            IPropertySymbol { IsIndexer: true } indexer => $"I:{containingType}{member.Name}[{indexer.Parameters[0].Type.ToFullName()}]",
+            IPropertySymbol { IsIndexer: true } indexer => $"I:{containingType}{member.Name}[{string.Join(", ", indexer.Parameters.Select(formatParam))}]",
             _ => throw new NotSupportedException($"Unhandled member type: {member.GetType().FullName}"),
         };
+
+        static string formatParam(IParameterSymbol p)
+            => p.RefKind == RefKind.None ? p.Type.ToFullName() : $"{p.RefKind}:{p.Type.ToFullName()}";
 
         static string? getBaseType(ISymbol member) => member switch
         {
@@ -146,7 +122,7 @@ internal static class SyntaxHelpers
     public static bool IsEnumerable(this ITypeSymbol type, out ITypeSymbol? elementType)
     {
         // Ignore string
-        if (type.ToFullName() == "System.String")
+        if (type.SpecialType == SpecialType.System_String)
         {
             elementType = null;
             return false;
@@ -160,7 +136,10 @@ internal static class SyntaxHelpers
         }
 
         // IEnumerable<> shim
-        var ienum = type.AllInterfaces.Add((INamedTypeSymbol)type)
+        var candidates = type is INamedTypeSymbol namedType
+            ? type.AllInterfaces.Add(namedType)
+            : type.AllInterfaces;
+        var ienum = candidates
             .Where(i => i.TypeKind == TypeKind.Interface && i.IsGenericType && i.TypeArguments.Length == 1)
             .FirstOrDefault(i => i.ToGenericName() == IENUM_TYPE);
         if (ienum != null)
@@ -186,17 +165,47 @@ internal static class SyntaxHelpers
     /// Are <paramref name="type1"/> and <paramref name="type2"/> referring to the same type.
     /// </summary>
     public static bool IsMatch(this ITypeSymbol type1, ITypeSymbol? type2)
-        => (type1 is ITypeParameterSymbol && type2 is ITypeParameterSymbol) // TODO: Is this enough?
-        || type1.Equals(type2, SymbolEqualityComparer.Default)
-        || type1.ToFullName() == type2?.ToFullName(); // HACK: System.Collections.Generic.IDictionary<T1, T2> comparison failing
+    {
+        if (type2 == null)
+        {
+            return false;
+        }
+        if (type1 is ITypeParameterSymbol tp1 && type2 is ITypeParameterSymbol tp2)
+        {
+            return tp1.Ordinal == tp2.Ordinal;
+        }
+        return type1.Equals(type2, SymbolEqualityComparer.Default)
+            || type1.ToFullName() == type2.ToFullName(); // HACK: System.Collections.Generic.IDictionary<T1, T2> comparison failing
+    }
     /// <summary>
     /// Can <paramref name="type1"/> be used to refer to the use of <paramref name="type2"/>.
     /// This includes inheritiance.
     /// </summary>
     public static bool IsMatchable(this ITypeSymbol type1, ITypeSymbol? type2)
-        => type1.IsMatch(type2)
-        || (type1.TypeKind == TypeKind.Interface && type2?.AllInterfaces.Any(type1.IsMatch) == true)
-        || (type2?.BaseType != null && type1.IsMatch(type2.BaseType));
+    {
+        if (type2 == null)
+        {
+            return false;
+        }
+        if (type1.IsMatch(type2))
+        {
+            return true;
+        }
+        if (type1.TypeKind == TypeKind.Interface && type2.AllInterfaces.Any(type1.IsMatch))
+        {
+            return true;
+        }
+        var baseType = type2.BaseType;
+        while (baseType != null)
+        {
+            if (type1.IsMatch(baseType))
+            {
+                return true;
+            }
+            baseType = baseType.BaseType;
+        }
+        return false;
+    }
 
     public static bool IsType<T>(this ITypeSymbol symbol)
         => symbol.ToFullName() == typeof(T).FullName;
@@ -218,14 +227,20 @@ internal static class SyntaxHelpers
     );
     public static string ToFullName(this ITypeSymbol type)
         => type.ToDisplayString(_displayFormatFull);
+    public static string ToTypeName(this ITypeSymbol? type)
+        => type == null || type.SpecialType == SpecialType.System_Void ? "void" : type.ToFullName();
     public static string ToClassName(this ITypeSymbol type)
         => type.ToDisplayString(_displayFormatFullClassname);
     public static string ToGenericName(this ITypeSymbol type)
-        => type.ToDisplayString(_displayFormatGeneric) + (type is INamedTypeSymbol { IsGenericType: true } ? "<>" : null);
+        => type.ToDisplayString(_displayFormatGeneric) + GetGenericAritySuffix(type);
+    public static string? GetGenericAritySuffix(this ITypeSymbol type)
+        => type is INamedTypeSymbol { IsGenericType: true, Arity: > 0 } namedType
+            ? $"<{new string(',', namedType.Arity - 1)}>"
+            : null;
 
     public static string ToTypeParameterList(this IEnumerable<ITypeParameterSymbol> typeParameters, bool withAngles = true)
     {
-        var args = string.Join(", ", typeParameters.Select(p => p.Name + (p.NullableAnnotation == NullableAnnotation.Annotated ? "?" : null)));
+        var args = string.Join(", ", typeParameters.Select(p => p.Name));
         return args.Length > 0 && withAngles ? $"<{args}>" : args;
     }
     public static string ToWhereClause(this IEnumerable<ITypeParameterSymbol> typeParameters)
@@ -235,19 +250,19 @@ internal static class SyntaxHelpers
         foreach (var parameter in typeParameters)
         {
             var p = new StringBuilder();
-            if (parameter.HasConstructorConstraint)
+            if (parameter.HasUnmanagedTypeConstraint)
             {
-                p.Append(", new()");
+                p.Append(", unmanaged");
             }
-            if (parameter.HasReferenceTypeConstraint)
-            {
-                p.Append(", class");
-            }
-            if (parameter.HasValueTypeConstraint)
+            else if (parameter.HasValueTypeConstraint)
             {
                 p.Append(", struct");
             }
-            if (parameter.HasNotNullConstraint)
+            else if (parameter.HasReferenceTypeConstraint)
+            {
+                p.Append(parameter.ReferenceTypeConstraintNullableAnnotation == NullableAnnotation.Annotated ? ", class?" : ", class");
+            }
+            else if (parameter.HasNotNullConstraint)
             {
                 p.Append(", notnull");
             }
@@ -258,6 +273,14 @@ internal static class SyntaxHelpers
             foreach (var interfaceConstraint in parameter.ConstraintTypes.Where(t => t.TypeKind == TypeKind.Interface))
             {
                 p.Append(", ").Append(interfaceConstraint.ToFullName());
+            }
+            foreach (var typeParamConstraint in parameter.ConstraintTypes.Where(t => t.TypeKind == TypeKind.TypeParameter))
+            {
+                p.Append(", ").Append(typeParamConstraint.ToFullName());
+            }
+            if (parameter.HasConstructorConstraint)
+            {
+                p.Append(", new()");
             }
             if (p.Length > 2)
             {
