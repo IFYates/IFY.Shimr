@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFramework>netstandard2.1</TargetFramework>
+		<TargetFramework>netstandard2.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<IsRoslynComponent>true</IsRoslynComponent>
@@ -19,7 +19,7 @@
 
 		<Authors>IFYates</Authors>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
-		<Version>3.0.0-beta3</Version>
+		<Version>3.0.0-beta4</Version>
 		<PackageProjectUrl>https://github.com/IFYates/Shimterface</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/IFYates/Shimterface</RepositoryUrl>
 		<RepositoryType>GitHub</RepositoryType>

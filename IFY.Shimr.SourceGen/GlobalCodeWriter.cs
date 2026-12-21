@@ -84,7 +84,7 @@ namespace {EXT_NAMESPACE}
                 if (factoryType != null)
                 {{{{
                     factoryType = factoryType.IsGenericType ? factoryType.MakeGenericType(typeof(TInterface).GenericTypeArguments) : factoryType;
-                    return (TInterface)System.Activator.CreateInstance(factoryType, instance);
+                    return (TInterface{{2}})System.Activator.CreateInstance(factoryType, instance);
                 }}}}
             }}}}
 

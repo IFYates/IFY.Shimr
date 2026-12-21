@@ -73,7 +73,7 @@ internal class ShimrSourceGenerator : IIncrementalGenerator
                 sb.AppendLine(line);
             }
 
-            var fileName = resourceName[API_RESOURCE_PREFIX.Length..];
+            var fileName = resourceName.Substring(API_RESOURCE_PREFIX.Length);
             context.AddSource($"Api.{fileName.Replace(".cs", ".g.cs")}", sb.ToString());
         }
     }
