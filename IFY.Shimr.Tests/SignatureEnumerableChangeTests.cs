@@ -68,4 +68,57 @@ public class SignatureEnumerableChangeTests
         var res = obj.GetEnum();
         CollectionAssert.AreEqual(data.ToArray(), res.ToArray());
     }
+
+    [TestMethod]
+    public void Enumerable_shim_handles_null_input_and_null_elements()
+    {
+        IEnumerable<object>? nullItems = null;
+        Assert.IsNull(nullItems.Shim<IToString>());
+
+        object?[] itemsWithNull = ["first", null!, "third"];
+        var shims = itemsWithNull.Shim<IToString>()!.ToArray();
+
+        Assert.HasCount(3, shims);
+        Assert.AreEqual("first", shims[0]!.ToString());
+        Assert.IsNull(shims[1]);
+        Assert.AreEqual("third", shims[2]!.ToString());
+    }
+
+    public class LazyEnumTarget
+    {
+        public int EnumeratedCount { get; private set; }
+
+        public IEnumerable<string> GetLazy()
+        {
+            EnumeratedCount++;
+            yield return "a";
+            EnumeratedCount++;
+            yield return "b";
+        }
+    }
+
+    public interface ILazyEnumShim
+    {
+        IEnumerable<IToString> GetLazy();
+    }
+
+    [TestMethod]
+    public void Lazy_enumerable_return_override_does_not_eagerly_enumerate()
+    {
+        var target = new LazyEnumTarget();
+        var shim = target.Shim<ILazyEnumShim>()!;
+
+        var seq = shim.GetLazy();
+#if SHIMR_SG
+        Assert.AreEqual(0, target.EnumeratedCount);
+
+        var first = seq.First();
+        Assert.AreEqual("a", first.ToString());
+        Assert.AreEqual(1, target.EnumeratedCount);
+#else
+        // Dynamic ShimBuilder.Shim<T>(IEnumerable<object>) materializes an array
+        Assert.AreEqual(2, target.EnumeratedCount);
+        Assert.AreEqual("a", seq.First().ToString());
+#endif
+    }
 }

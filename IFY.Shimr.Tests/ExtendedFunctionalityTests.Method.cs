@@ -636,4 +636,30 @@ public class ExtendedFunctionalityTests_Method
         Assert.AreEqual("S:hi", shim.Format("hi"));
         Assert.AreEqual("I:7", shim.Format(7));
     }
+
+    public class GenericProxyTarget
+    {
+        public T Echo<T>(T value) where T : class => value;
+    }
+
+    public static class GenericProxyHelpers
+    {
+        public static T Echo<T>(IGenericProxyShim self, T value) where T : class
+            => value;
+    }
+
+    public interface IGenericProxyShim
+    {
+        [ShimProxy(typeof(GenericProxyHelpers), ProxyBehaviour.Override)]
+        T Echo<T>(T value) where T : class;
+    }
+
+    [TestMethod]
+    public void Generic_proxy_method_with_constraints_works()
+    {
+        var target = new GenericProxyTarget();
+        var shim = target.Shim<IGenericProxyShim>()!;
+
+        Assert.AreEqual("hello", shim.Echo("hello"));
+    }
 }

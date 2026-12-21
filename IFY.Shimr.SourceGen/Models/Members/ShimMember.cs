@@ -59,6 +59,14 @@ internal abstract class ShimMember : IMember
         public string IndexerArgSignature => string.Join(", ", IndexerParameters.Select(p => p.ToString()));
         public string IndexerArgNames => string.Join(", ", IndexerParameters.Select(p => p.GetTargetArgumentCode()));
 
+        public override bool IsMatch(IMember member)
+        {
+            return member.Symbol is IPropertySymbol { IsIndexer: true } indexer
+                && (TargetName == Name || TargetName == indexer.MetadataName)
+                && IndexerParameters.Length == indexer.Parameters.Length
+                && IndexerParameters.Select((p, idx) => (p.UnderlyingType ?? p.Type).IsMatch(indexer.Parameters[idx].Type)).All(v => v);
+        }
+
         public override void GenerateCode(StringBuilder code, ShimMemberBinding binding)
         {
             var codeArgs = new[]
@@ -178,7 +186,7 @@ internal abstract class ShimMember : IMember
         protected const string PROP_CS = "            {0}{1} {2}{3} {{";
         protected const string PROP_GET_CS = " get => {4}{5};";
         protected const string PROP_SET_CS = " set => {4} = {6};";
-        protected const string PROP_INIT_CS = " init => {4} = {6};";
+        protected const string PROP_INIT_CS = " init => throw new System.NotSupportedException(\"Init-only properties cannot be assigned on a shim.\");";
 
         public override void GenerateCode(StringBuilder code, ShimMemberBinding binding)
         {

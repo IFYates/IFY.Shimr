@@ -203,4 +203,25 @@ public class PropertyShimTests
     }
 
     #endregion
+
+    public class InitOnlyTarget
+    {
+        public string Name { get; init; } = string.Empty;
+    }
+
+    public interface IInitOnlyShim
+    {
+        string Name { get; init; }
+    }
+
+#if SHIMR_SG // Dynamic TypeBuilder does not yet copy modreq(IsExternalInit) for init setters
+    [TestMethod]
+    public void Can_shim_init_only_property()
+    {
+        var target = new InitOnlyTarget { Name = "initial" };
+        var shim = target.Shim<IInitOnlyShim>()!;
+
+        Assert.AreEqual("initial", shim.Name);
+    }
+#endif
 }

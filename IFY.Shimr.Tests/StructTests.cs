@@ -53,4 +53,24 @@ public class StructTests
         Assert.AreEqual(10, shim.Count);
         Assert.AreEqual(10, ((MutableCounter)((IShim)shim).Unshim()).Count);
     }
+
+    public struct FormattedStruct
+    {
+        public int Value;
+        public override readonly string ToString() => $"Formatted:{Value}";
+    }
+
+    public interface IFormattedStructShim
+    {
+        int Value { get; }
+    }
+
+    [TestMethod]
+    public void ToString_forwards_on_struct_without_interface_declaration()
+    {
+        var inst = new FormattedStruct { Value = 99 };
+        var shim = inst.Shim<IFormattedStructShim>()!;
+
+        Assert.AreEqual("Formatted:99", shim.ToString());
+    }
 }

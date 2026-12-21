@@ -235,4 +235,40 @@ public class GenericMethodTests
         Assert.AreEqual("answer", shim.Key);
         Assert.AreEqual(42, shim.Value);
     }
+
+    public class ArityTarget1<T>
+    {
+        public T First { get; set; } = default!;
+    }
+
+    public class ArityTarget2<T, U>
+    {
+        public T First { get; set; } = default!;
+        public U Second { get; set; } = default!;
+    }
+
+    public interface IArityShim<T>
+    {
+        T First { get; }
+    }
+
+    public interface IArityShim<T, U>
+    {
+        T First { get; }
+        U Second { get; }
+    }
+
+    [TestMethod]
+    public void Generic_interfaces_with_different_arities_do_not_collide()
+    {
+        var t1 = new ArityTarget1<string> { First = "one" };
+        var t2 = new ArityTarget2<string, int> { First = "two", Second = 2 };
+
+        var s1 = t1.Shim<IArityShim<string>>()!;
+        var s2 = t2.Shim<IArityShim<string, int>>()!;
+
+        Assert.AreEqual("one", s1.First);
+        Assert.AreEqual("two", s2.First);
+        Assert.AreEqual(2, s2.Second);
+    }
 }

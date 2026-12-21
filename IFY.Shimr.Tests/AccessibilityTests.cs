@@ -1,5 +1,4 @@
-﻿#if !SHIMR_SG
-using IFY.Shimr.Extensions;
+﻿using IFY.Shimr.Extensions;
 using System;
 using System.Diagnostics.CodeAnalysis;
 
@@ -37,6 +36,7 @@ public class AccessibilityTests
         }
     }
 
+#if !SHIMR_SG
     [TestMethod]
     public void Can_always_shim_null()
     {
@@ -105,5 +105,24 @@ public class AccessibilityTests
 
         Assert.AreSame(obj, shim.Unshim());
     }
-}
+#else
+    internal interface IInternalInterface
+    {
+        string Greet();
+    }
+
+    internal class InternalClass
+    {
+        internal string Greet() => "internal";
+    }
+
+    [TestMethod]
+    public void SourceGen_can_shim_internal_class_and_interface()
+    {
+        var obj = new InternalClass();
+        var shim = obj.Shim<IInternalInterface>()!;
+
+        Assert.AreEqual("internal", shim.Greet());
+    }
 #endif
+}

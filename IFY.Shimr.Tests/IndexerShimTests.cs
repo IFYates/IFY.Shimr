@@ -145,4 +145,46 @@ public class IndexerShimTests
         Assert.AreEqual("Shimr", shim[2, "name"]);
         Assert.AreEqual("Shimr", target[2, "name"]);
     }
+
+    public class OverloadedIndexerTarget
+    {
+        public readonly string[] ByInt = new string[5];
+        public readonly Dictionary<string, int> ByString = new();
+
+        public string this[int i]
+        {
+            get => ByInt[i];
+            set => ByInt[i] = value;
+        }
+
+        public int this[string s]
+        {
+            get => ByString[s];
+            set => ByString[s] = value;
+        }
+    }
+
+    public interface IOverloadedIndexerWithAttrShim
+    {
+        [Shim("Item")]
+        string this[int i] { get; set; }
+
+        [Shim("Item")]
+        int this[string s] { get; set; }
+    }
+
+    [TestMethod]
+    public void Overloaded_indexer_setter_with_ShimAttribute_maps_correctly()
+    {
+        var target = new OverloadedIndexerTarget();
+        var shim = target.Shim<IOverloadedIndexerWithAttrShim>()!;
+
+        shim[1] = "one";
+        shim["two"] = 2;
+
+        Assert.AreEqual("one", target.ByInt[1]);
+        Assert.AreEqual(2, target.ByString["two"]);
+        Assert.AreEqual("one", shim[1]);
+        Assert.AreEqual(2, shim["two"]);
+    }
 }
