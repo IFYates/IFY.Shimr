@@ -9,8 +9,9 @@ namespace IFY.Shimr.SourceGen.CodeAnalysis;
 /// <summary>
 /// Finds all uses of 'ObjectExtensions.Shim&lt;T&gt;(object)' extension method and 'ObjectExtensions.Create&lt;T&gt;()'.
 /// </summary>
-internal class ShimResolver
+internal class ShimResolver(SourceProductionContext context)
 {
+    public SourceProductionContext Context => context;
     private readonly Dictionary<string, IShimDefinition> _pool = [];
     public IEnumerable<IShimDefinition> Definitions => _pool.Values;
 
@@ -80,8 +81,7 @@ internal class ShimResolver
         // Register shim type
         if (GetOrCreate(argTypeInfo, false) is not InstanceShimDefinition shim)
         {
-            // TODO: ?
-            Diag.WriteOutput("// Got factory as instance shim: " + argTypeInfo.ToDisplayString());
+            context.FactoryAsInstanceShimError(invokeExpr, argTypeInfo);
             return null;
         }
         shim.AddTarget(targetType);
@@ -100,7 +100,7 @@ internal class ShimResolver
         }
         if (!asFactory && shim is not InstanceShimDefinition)
         {
-            Diag.WriteOutput("// Got factory as instance shim: " + interfaceType.ToDisplayString());
+            context.FactoryAsInstanceShimError(interfaceType.GetSyntaxNode(), interfaceType);
         }
         return shim;
     }

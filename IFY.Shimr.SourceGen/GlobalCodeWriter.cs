@@ -159,6 +159,5 @@ namespace {EXT_NAMESPACE}
         var code = _code.ToString();
         _code.Clear();
         context.AddSource(name, code);
-        Diag.WriteOutput($"/** File: {name} **/\r\n{code}");
     }
 }

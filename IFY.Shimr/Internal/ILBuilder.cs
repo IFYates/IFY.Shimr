@@ -73,6 +73,20 @@ internal static class ILBuilder
         impl.Emit(OpCodes.Ret);
     }
 
+    public static void AddToStringMethod(this TypeBuilder tb, FieldInfo instField)
+    {
+        // public override string ToString() => _inst.ToString();
+        var impl = tb.DefinePublicMethod(nameof(object.ToString), typeof(string));
+        impl.Emit(OpCodes.Ldarg_0); // this
+        impl.Emit(instField.FieldType.IsValueType ? OpCodes.Ldflda : OpCodes.Ldfld, instField);
+        if (instField.FieldType.IsValueType)
+        {
+            impl.Emit(OpCodes.Constrained, instField.FieldType);
+        }
+        impl.Emit(OpCodes.Callvirt, typeof(object).GetMethod(nameof(object.ToString))!);
+        impl.Emit(OpCodes.Ret);
+    }
+
     public static ILGenerator DefinePublicMethod(this TypeBuilder tb, string name, Type returnType, IEnumerable<Type>? paramTypes = null)
     {
         var factory = tb.DefineMethod(name, MethodAttributes.Public

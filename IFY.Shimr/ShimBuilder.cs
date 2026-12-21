@@ -63,6 +63,10 @@ public static class ShimBuilder
                     var methods = interfaceType.GetMethods()
                         .Union(interfaceType.GetInterfaces().SelectMany(i => i.GetMethods()))
                         .Where(m => m.IsAbstract).ToArray();
+                    if (!methods.Any(m => m.Name == nameof(object.ToString) && m.GetParameters().Length == 0))
+                    {
+                        tb.AddToStringMethod(instField);
+                    }
                     foreach (var interfaceMethod in methods)
                     {
                         // Don't try to implement IShim

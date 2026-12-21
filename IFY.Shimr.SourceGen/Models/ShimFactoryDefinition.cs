@@ -72,8 +72,7 @@ internal class ShimFactoryDefinition : IShimDefinition
             var target = member.TargetType ?? StaticTarget;
             if (target == null)
             {
-                // TODO: error
-                Diag.WriteOutput($"//// No static target {Name} {member.Name}");
+                shimResolver.Context.NoStaticTargetError(member.Symbol);
                 continue;
             }
 

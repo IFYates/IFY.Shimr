@@ -8,7 +8,8 @@ namespace IFY.Shimr.SourceGen.Models;
 /// <param name="symbol">The type that contains the proxy target.</param>
 /// <param name="shimTarget">The target definition of the shim.</param>
 /// <param name="targetMembers">The list of possible targets of the shim member.</param>
-internal class ShimProxyTarget(ITypeSymbol symbol, ShimTarget shimTarget, TargetMember[] targetMembers)
+/// <param name="context">The source production context for reporting diagnostics.</param>
+internal class ShimProxyTarget(ITypeSymbol symbol, ShimTarget shimTarget, TargetMember[] targetMembers, SourceProductionContext context)
     : ShimTarget(symbol)
 {
     public ShimTarget ShimTarget { get; } = shimTarget;
@@ -23,8 +24,7 @@ internal class ShimProxyTarget(ITypeSymbol symbol, ShimTarget shimTarget, Target
         var proxyBehaviour = shimMember.Proxy?.Behaviour ?? ProxyBehaviour.Override;
         if (!targetMembers.Any() && proxyBehaviour == ProxyBehaviour.Override)
         {
-            Diag.WriteOutput($"//// No member to override: {FullTypeName}.{shimMember.TargetName} for {shimMember.Type} {shimMember.Definition.FullTypeName}.{shimMember.Name}");
-            // TODO: errors.NoMemberError(Symbol, shimMember.Symbol); // TODO: better error
+            context.NoMemberError(ShimTarget.Symbol, shimMember.Symbol);
             return [];
         }
         else if (targetMembers.Any() && proxyBehaviour == ProxyBehaviour.Add)
@@ -39,8 +39,7 @@ internal class ShimProxyTarget(ITypeSymbol symbol, ShimTarget shimTarget, Target
         if (!members.Any())
         {
             // TODO: optional, as per 'IgnoreMissingMembers'
-            Diag.WriteOutput($"//// No proxy match: {proxyType.ToFullName()}.{proxyTargetName ?? shimMember.Name} for {shimMember.Definition.FullTypeName}.{shimMember.Name} [ProxyBehaviour.{behaviour}]");
-            // TODO: errors.NoMemberError(Symbol, shimMember.Symbol);
+            context.NoMemberError(proxyType, shimMember.Symbol);
             return [];
         }
 

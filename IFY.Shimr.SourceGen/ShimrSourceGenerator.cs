@@ -41,7 +41,7 @@ internal class ShimrSourceGenerator : IIncrementalGenerator
 
         try
         {
-            var resolver = new ShimResolver();
+            var resolver = new ShimResolver(context);
             var semanticModels = new Dictionary<SyntaxTree, SemanticModel>();
 
             SemanticModel getSemanticModel(SyntaxNode node)
@@ -78,7 +78,7 @@ internal class ShimrSourceGenerator : IIncrementalGenerator
             GlobalCodeWriter.WriteExtensionClass(writer, bindings);
             if (!bindings.Any())
             {
-                Diag.WriteOutput("// Did not find any uses of Shimr");
+                context.NoTypeWarning();
                 return;
             }
 

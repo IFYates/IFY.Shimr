@@ -110,7 +110,7 @@ internal class InstanceShimDefinition : IShimDefinition
                 if (member.Proxy != null)
                 {
                     // We need to complete target.GetMatchingMembers and then locate proxy
-                    targetMembers = new ShimProxyTarget(member.Proxy.Value.ImplementationType, target, targetMembers)
+                    targetMembers = new ShimProxyTarget(member.Proxy.Value.ImplementationType, target, targetMembers, shimResolver.Context)
                         .GetMatchingMembers(member);
                 }
 
@@ -124,9 +124,8 @@ internal class InstanceShimDefinition : IShimDefinition
                         }
                         else
                         {
-                            Diag.WriteOutput($"//// No match: {target.FullTypeName}.{member.TargetName} for {member.Type} {member.Definition.FullTypeName}.{member.Name}");
+                            shimResolver.Context.NoMemberError(target.Symbol, member.Symbol);
                         }
-                        // TODO: errors.NoMemberError(target.Symbol, member.Symbol);
                     }
                     continue;
                 }

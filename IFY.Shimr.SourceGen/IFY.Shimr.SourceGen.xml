@@ -14,6 +14,11 @@
             Finds all uses of 'ObjectExtensions.Shim&lt;T&gt;(object)' extension method and 'ObjectExtensions.Create&lt;T&gt;()'.
             </summary>
         </member>
+        <member name="M:IFY.Shimr.SourceGen.CodeAnalysis.ShimResolver.#ctor(Microsoft.CodeAnalysis.SourceProductionContext)">
+            <summary>
+            Finds all uses of 'ObjectExtensions.Shim&lt;T&gt;(object)' extension method and 'ObjectExtensions.Create&lt;T&gt;()'.
+            </summary>
+        </member>
         <member name="M:IFY.Shimr.SourceGen.CodeAnalysis.ShimResolver.ResolveAllShims">
             <summary>
             Ensure that all implicit shims in registered shims are resolved.
@@ -34,11 +39,6 @@
             <summary>
             Can <paramref name="type1"/> be used to refer to the use of <paramref name="type2"/>.
             This includes inheritiance.
-            </summary>
-        </member>
-        <member name="T:IFY.Shimr.SourceGen.Diag">
-            <summary>
-            Helpers for diagnosing issues.
             </summary>
         </member>
         <member name="M:IFY.Shimr.SourceGen.GlobalCodeWriter.WriteExtensionClass(IFY.Shimr.SourceGen.ICodeWriter,System.Collections.Generic.IEnumerable{IFY.Shimr.SourceGen.Models.Bindings.IBinding})">
@@ -124,11 +124,13 @@
             <param name="symbol">The type that contains the proxy target.</param>
             <param name="shimTarget">The target definition of the shim.</param>
             <param name="targetMembers">The list of possible targets of the shim member.</param>
+            <param name="context">The source production context for reporting diagnostics.</param>
         </member>
-        <member name="M:IFY.Shimr.SourceGen.Models.ShimProxyTarget.#ctor(Microsoft.CodeAnalysis.ITypeSymbol,IFY.Shimr.SourceGen.Models.ShimTarget,IFY.Shimr.SourceGen.Models.Members.TargetMember[])">
+        <member name="M:IFY.Shimr.SourceGen.Models.ShimProxyTarget.#ctor(Microsoft.CodeAnalysis.ITypeSymbol,IFY.Shimr.SourceGen.Models.ShimTarget,IFY.Shimr.SourceGen.Models.Members.TargetMember[],Microsoft.CodeAnalysis.SourceProductionContext)">
             <param name="symbol">The type that contains the proxy target.</param>
             <param name="shimTarget">The target definition of the shim.</param>
             <param name="targetMembers">The list of possible targets of the shim member.</param>
+            <param name="context">The source production context for reporting diagnostics.</param>
         </member>
         <member name="T:IFY.Shimr.SourceGen.Models.ShimTarget">
             <summary>

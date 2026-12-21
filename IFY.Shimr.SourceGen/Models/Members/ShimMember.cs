@@ -353,9 +353,11 @@ internal abstract class ShimMember : IMember
         }
         else
         {
-            // Error no matching method
-            Diag.WriteOutput($"//// No binding match: {targetMember.Target.FullTypeName}.{TargetName} for {Definition.FullTypeName}.{Name}");
-            // TODO: errors.NoMemberError(targetMember.ContainingType, Symbol);
+            // Error no matching return type
+            shimResolver.Context.InvalidReturnTypeError(
+                Symbol.GetSyntaxNode(),
+                $"{targetMember.Target.FullTypeName}.{TargetName}",
+                targetMember.ReturnType?.ToFullName() ?? "void");
             return;
         }
 

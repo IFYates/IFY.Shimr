@@ -75,6 +75,11 @@ public class MethodShimTests
             return arg1 + "-" + arg2;
         }
 
+        public override string ToString()
+        {
+            return "TestClass.ToString";
+        }
+
         public void DifferentMethodSig(int arg1)
         {
             _ = arg1;
@@ -149,6 +154,15 @@ public class MethodShimTests
         var shim2 = obj2.Shim<IStringMethodTest>();
 
         Assert.AreSame(shim1.GetType(), shim2.GetType());
+    }
+
+    [TestMethod]
+    public void ToString_forwards_to_underlying_instance_without_interface_declaration()
+    {
+        var obj = new TestClass();
+        var shim = obj.Shim<IStringMethodTest>()!;
+
+        Assert.AreEqual(obj.ToString(), shim.ToString());
     }
 
 #if NET

@@ -110,4 +110,30 @@ internal static class CodeErrorReporter
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true
     );
+
+    public static void FactoryAsInstanceShimError(this SourceProductionContext context, SyntaxNode? node, ITypeSymbol interfaceType)
+    {
+        context.ReportDiagnostic(Diagnostic.Create(FactoryUsedAsInstanceShim, node?.GetLocation(), interfaceType.ToFullName()));
+    }
+    public static readonly DiagnosticDescriptor FactoryUsedAsInstanceShim = new(
+        id: "SHIMR205",
+        title: "Factory shim used as instance shim",
+        messageFormat: "'{0}' is registered as a static factory shim and cannot be used as an instance shim",
+        category: "Correctness",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true
+    );
+
+    public static void NoStaticTargetError(this SourceProductionContext context, ISymbol shimMember)
+    {
+        context.ReportDiagnostic(Diagnostic.Create(MissingStaticTarget, shimMember.GetSyntaxNode()?.GetLocation(), $"{shimMember.ContainingType.ToFullName()}.{shimMember.Name}"));
+    }
+    public static readonly DiagnosticDescriptor MissingStaticTarget = new(
+        id: "SHIMR206",
+        title: "Missing static target",
+        messageFormat: "Static factory member '{0}' has no target type specified via StaticShimAttribute or ConstructorShimAttribute",
+        category: "Correctness",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true
+    );
 }
