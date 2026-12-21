@@ -37,7 +37,6 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Compile Include="..\IFY.Shimr\Extensions\ObjectExtensions.cs" Link="_Api\ObjectExtensions.cs" />
 		<Compile Include="..\IFY.Shimr\ConstructorShimAttribute.cs" Link="_Api\ConstructorShimAttribute.cs" />
 		<Compile Include="..\IFY.Shimr\GlobalUsings.cs" Link="GlobalUsings.cs" />
 		<Compile Include="..\IFY.Shimr\IShim.cs" Link="_Api\IShim.cs" />
@@ -46,6 +45,16 @@
 		<Compile Include="..\IFY.Shimr\ShimProxyAttribute.cs" Link="_Api\ShimProxyAttribute.cs" />
 		<Compile Include="..\IFY.Shimr\StaticShimAttribute.cs" Link="_Api\StaticShimAttribute.cs" />
 		<Compile Include="..\IFY.Shimr\TypeShimAttribute.cs" Link="_Api\TypeShimAttribute.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="..\IFY.Shimr\ConstructorShimAttribute.cs" LogicalName="IFY.Shimr.Api.ConstructorShimAttribute.cs" />
+		<EmbeddedResource Include="..\IFY.Shimr\IShim.cs" LogicalName="IFY.Shimr.Api.IShim.cs" />
+		<EmbeddedResource Include="..\IFY.Shimr\ProxyBehaviour.cs" LogicalName="IFY.Shimr.Api.ProxyBehaviour.cs" />
+		<EmbeddedResource Include="..\IFY.Shimr\ShimAttribute.cs" LogicalName="IFY.Shimr.Api.ShimAttribute.cs" />
+		<EmbeddedResource Include="..\IFY.Shimr\ShimProxyAttribute.cs" LogicalName="IFY.Shimr.Api.ShimProxyAttribute.cs" />
+		<EmbeddedResource Include="..\IFY.Shimr\StaticShimAttribute.cs" LogicalName="IFY.Shimr.Api.StaticShimAttribute.cs" />
+		<EmbeddedResource Include="..\IFY.Shimr\TypeShimAttribute.cs" LogicalName="IFY.Shimr.Api.TypeShimAttribute.cs" />
 	</ItemGroup>
 
 	<ItemGroup>

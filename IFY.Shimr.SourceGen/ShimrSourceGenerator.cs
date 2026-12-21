@@ -1,5 +1,4 @@
 ﻿using IFY.Shimr.SourceGen.CodeAnalysis;
-using IFY.Shimr.SourceGen.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -8,8 +7,12 @@ namespace IFY.Shimr.SourceGen;
 [Generator]
 internal class ShimrSourceGenerator : IIncrementalGenerator
 {
+    private const string API_RESOURCE_PREFIX = "IFY.Shimr.Api.";
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
+        context.RegisterPostInitializationOutput(static ctx => emitApiSources(ctx));
+
         var shimProvider = context.SyntaxProvider.CreateSyntaxProvider(
             static (node, ct) => ShimResolver.FindShimMethods(node, ct),
             static (ctx, _) => (InvocationExpressionSyntax)ctx.Node);
@@ -26,6 +29,53 @@ internal class ShimrSourceGenerator : IIncrementalGenerator
             var ((compilation, shimNodes), staticNodes) = source;
             generateOutput(productionContext, compilation, shimNodes, staticNodes);
         });
+    }
+
+    private static void emitApiSources(IncrementalGeneratorPostInitializationContext context)
+    {
+        var assembly = typeof(ShimrSourceGenerator).Assembly;
+        foreach (var resourceName in assembly.GetManifestResourceNames())
+        {
+            if (!resourceName.StartsWith(API_RESOURCE_PREFIX, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            using var stream = assembly.GetManifestResourceStream(resourceName);
+            if (stream == null)
+            {
+                continue;
+            }
+
+            using var reader = new StreamReader(stream);
+            var sb = new StringBuilder();
+            sb.AppendLine("#nullable enable");
+            sb.AppendLine("using System;");
+
+            var inSgBlock = false;
+            string? line;
+            while ((line = reader.ReadLine()) != null)
+            {
+                var trimmed = line.Trim();
+                if (trimmed == "#if SHIMR_SG")
+                {
+                    inSgBlock = true;
+                    continue;
+                }
+                if (inSgBlock)
+                {
+                    if (trimmed == "#endif")
+                    {
+                        inSgBlock = false;
+                    }
+                    continue;
+                }
+                sb.AppendLine(line);
+            }
+
+            var fileName = resourceName[API_RESOURCE_PREFIX.Length..];
+            context.AddSource($"Api.{fileName.Replace(".cs", ".g.cs")}", sb.ToString());
+        }
     }
 
     private static void generateOutput(

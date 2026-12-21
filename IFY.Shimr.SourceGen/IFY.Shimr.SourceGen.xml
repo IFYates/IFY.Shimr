@@ -147,46 +147,6 @@
             Find the <see cref="T:IFY.Shimr.SourceGen.Models.Members.TargetMember"/>s in this <see cref="T:IFY.Shimr.SourceGen.Models.ShimTarget"/> that could be bound to the given <see cref="T:IFY.Shimr.SourceGen.Models.Members.ShimMember"/>.
             </summary>
         </member>
-        <member name="T:IFY.Shimr.Extensions.Shimr">
-            <summary>
-            Exists only to stub the namespace prior to source generation.
-            </summary>
-        </member>
-        <member name="T:IFY.Shimr.Extensions.ObjectExtensions">
-            <summary>
-            Useful extension methods, in separate namespace to reduce pollution.
-            </summary>
-        </member>
-        <member name="M:IFY.Shimr.Extensions.ObjectExtensions.CreateProxy(System.Type)">
-            <summary>
-            Create a factory proxy.
-            Type <paramref name="interfaceType"/> must only implement methods decorated with <see cref="T:IFY.Shimr.StaticShimAttribute"/>.
-            </summary>
-        </member>
-        <member name="M:IFY.Shimr.Extensions.ObjectExtensions.Shim``1(System.Object)">
-            <summary>
-            Use a shim to make the given object look like the required type.
-            Result will also implement <see cref="T:IFY.Shimr.IShim"/>.
-            </summary>
-        </member>
-        <member name="M:IFY.Shimr.Extensions.ObjectExtensions.Shim``1(System.Collections.Generic.IEnumerable{System.Object})">
-            <summary>
-            Use a shim to make the given objects look like the required type.
-            Results will also implement <see cref="T:IFY.Shimr.IShim"/>.
-            </summary>
-        </member>
-        <member name="M:IFY.Shimr.Extensions.ObjectExtensions.Unshim``1(System.Object)">
-            <summary>
-            Recast shim to original type.
-            No type-safety checks. Must already be <typeparamref name="T"/> or be <see cref="T:IFY.Shimr.IShim"/> of <typeparamref name="T"/>.
-            </summary>
-        </member>
-        <member name="M:IFY.Shimr.Extensions.ObjectExtensions.Unshim``1(System.Collections.Generic.IEnumerable{System.Object})">
-            <summary>
-            Recast shims to original type.
-            No type-safety checks. Must already be <typeparamref name="T"/> or be <see cref="T:IFY.Shimr.IShim"/> of <typeparamref name="T"/>.
-            </summary>
-        </member>
         <member name="T:IFY.Shimr.ConstructorShimAttribute">
             <summary>
             Mark a method as being a shim of a constructor.

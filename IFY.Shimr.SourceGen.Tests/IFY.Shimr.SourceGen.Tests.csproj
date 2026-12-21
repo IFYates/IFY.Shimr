@@ -61,7 +61,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\IFY.Shimr.SourceGen\IFY.Shimr.SourceGen.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" PrivateAssets="none" />
+		<ProjectReference Include="..\IFY.Shimr.SourceGen\IFY.Shimr.SourceGen.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
 	</ItemGroup>
 
 </Project>
