@@ -78,6 +78,24 @@ internal class ShimResolver(SourceProductionContext context)
             return null;
         }
 
+        // If calling IEnumerable<object>.Shim<T>() (or before ObjectExtensions.g.cs is emitted),
+        // shim the element type instead of the collection itself.
+        if (targetType.IsEnumerable(out var elementType) && elementType != null)
+        {
+            var isEnumerableOverload = memberSymbolInfo.Symbol is IMethodSymbol invokedMethod
+                ? (invokedMethod.ReducedFrom ?? invokedMethod).Parameters.FirstOrDefault()?.Type.IsEnumerable(out _) == true
+                : !argTypeInfo.IsEnumerable(out _);
+            if (isEnumerableOverload)
+            {
+                if (elementType.ToDisplayString() is null or "object")
+                {
+                    // TODO: Errors.NoTypeWarning(invokeExpr, elementType);
+                    return null;
+                }
+                targetType = elementType;
+            }
+        }
+
         // Register shim type
         if (GetOrCreate(argTypeInfo, false) is not InstanceShimDefinition shim)
         {

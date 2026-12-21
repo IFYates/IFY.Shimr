@@ -1,5 +1,6 @@
 ﻿using IFY.Shimr.Extensions;
 using System;
+using System.Collections.Generic;
 
 namespace IFY.Shimr.Tests;
 
@@ -115,5 +116,33 @@ public class IndexerShimTests
         Assert.AreEqual("test0", shim[0]);
         Assert.AreEqual("test1", obj[1]);
         Assert.AreEqual(1, shim["test1"]);
+    }
+
+    public class MultiIndexerTarget
+    {
+        private readonly Dictionary<(int, string), string> _data = new();
+
+        public string this[int row, string col]
+        {
+            get => _data[(row, col)];
+            set => _data[(row, col)] = value;
+        }
+    }
+
+    public interface IMultiIndexerShim
+    {
+        string this[int row, string col] { get; set; }
+    }
+
+    [TestMethod]
+    public void Multi_parameter_indexer_works()
+    {
+        var target = new MultiIndexerTarget();
+        var shim = target.Shim<IMultiIndexerShim>()!;
+
+        shim[2, "name"] = "Shimr";
+
+        Assert.AreEqual("Shimr", shim[2, "name"]);
+        Assert.AreEqual("Shimr", target[2, "name"]);
     }
 }

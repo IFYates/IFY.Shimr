@@ -602,4 +602,40 @@ public class ExtendedFunctionalityTests_Method
         });
     }
 #endif
+
+    public class ProxyOverloadTarget
+    {
+        public string Format(string input) => input;
+        public string Format(int input) => input.ToString();
+    }
+
+    public static class ProxyOverloadHelpers
+    {
+        public static string Format(IProxyOverloadShim self, string differentName)
+            => "S:" + self.Format(differentName);
+
+        public static string Format(IProxyOverloadShim self, int otherName)
+            => "I:" + self.Format(otherName);
+    }
+
+    public interface IProxyOverloadShim
+    {
+        [ShimProxy(typeof(ProxyOverloadHelpers), ProxyBehaviour.Override)]
+        string Format(string input);
+
+        [ShimProxy(typeof(ProxyOverloadHelpers), ProxyBehaviour.Override)]
+        string Format(int input);
+    }
+
+#if SHIMR_SG // Dynamic IL emit throws InvalidProgramException on non-void recursive proxy
+    [TestMethod]
+    public void Overloaded_recursive_proxy_methods_with_different_param_names_work()
+    {
+        var target = new ProxyOverloadTarget();
+        var shim = target.Shim<IProxyOverloadShim>()!;
+
+        Assert.AreEqual("S:hi", shim.Format("hi"));
+        Assert.AreEqual("I:7", shim.Format(7));
+    }
+#endif
 }

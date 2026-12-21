@@ -50,7 +50,7 @@ internal class InstanceShimDefinition : IShimDefinition
 ";
     private const string CLASS_PRE_CS = @"         protected class {0}{1} : {2}, IShim{3}
          {{
-            private readonly {4} _inst;
+            private {5}{4} _inst;
             public {0}({4} inst) => _inst = inst;
             object IShim.Unshim() => _inst;
 ";
@@ -65,13 +65,15 @@ internal class InstanceShimDefinition : IShimDefinition
         foreach (var group in targetBindings)
         {
             var symbol = group.First().Definition.Symbol;
+            var target = group.First().Target;
             var codeArgs = new[]
             {
                 group.First().ClassName,
                 symbol.TypeParameters.ToTypeParameterList(),
                 group.First().Definition.FullTypeName, // Interface
                 symbol.TypeParameters.ToWhereClause(),
-                group.First().Target.FullTypeName // Implementation
+                target.FullTypeName, // Implementation
+                target.IsValueType ? null : "readonly "
             };
             writer.AppendFormat(CLASS_PRE_CS, codeArgs);
 

@@ -130,4 +130,31 @@ public class MultiLevelInheritanceTests
         CollectionAssert.AreEqual(new[] { 1, 2, 3 }, shim.GetIntValues());
         CollectionAssert.AreEqual(new[] { "1", "2", "3" }, shim.GetStringValues());
     }
+
+    public class GrandParent { }
+    public class Parent : GrandParent { }
+    public class Child : Parent { }
+
+    public class HierarchyTarget
+    {
+        public Child GetItem() => new Child();
+    }
+
+    public interface IHierarchyShim
+    {
+        GrandParent GetItem();
+    }
+
+#if SHIMR_SG // Dynamic ShimBinding rejects assignable base-class return types
+    [TestMethod]
+    public void Multi_level_base_class_return_type_matches_without_shimming()
+    {
+        var target = new HierarchyTarget();
+        var shim = target.Shim<IHierarchyShim>()!;
+
+        var item = shim.GetItem();
+
+        Assert.IsInstanceOfType<Child>(item);
+    }
+#endif
 }

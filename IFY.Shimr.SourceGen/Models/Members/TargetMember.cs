@@ -84,14 +84,14 @@ internal abstract class TargetMember : IMember
         {
             return ReturnType == null && otherMember.ReturnType == null;
         }
-        if (ReturnType.IsMatch(otherMember.ReturnType))
+        if (otherMember.ReturnType.IsMatchable(ReturnType))
         {
             return true;
         }
         if (ReturnType.IsEnumerable(out targetElement)
             && otherMember.ReturnType.IsEnumerable(out otherElement))
         {
-            if (targetElement!.IsMatch(otherElement))
+            if (otherElement!.IsMatchable(targetElement))
             {
                 targetElement = null;
                 otherElement = null;

@@ -1,5 +1,7 @@
 ﻿using IFY.Shimr.Extensions;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Threading.Tasks;
 
 #pragma warning disable CA1822 // Mark members as static
 #pragma warning disable IDE1006 // Naming Styles
@@ -175,4 +177,56 @@ public class MethodShimTests
         Assert.IsTrue(shim.AddedMethod("TEST"));
     }
 #endif
+
+    [TestMethod]
+    public void Null_instance_returns_null_shim()
+    {
+        TestClass? target = null;
+        var shim = target.Shim<IStringMethodTest>();
+
+        Assert.IsNull(shim);
+    }
+
+    public class ThreadSafeTargetA { public string Value => "A"; }
+    public class ThreadSafeTargetB : ThreadSafeTargetA { }
+    public class ThreadSafeTargetC : ThreadSafeTargetA { }
+
+    public interface IThreadSafeShim
+    {
+        string Value { get; }
+    }
+
+    [TestMethod]
+    public void Concurrent_shim_resolution_is_thread_safe()
+    {
+        _ = new ThreadSafeTargetA().Shim<IThreadSafeShim>();
+        object[] targets = [new ThreadSafeTargetB(), new ThreadSafeTargetC()];
+
+        Parallel.For(0, 200, i =>
+        {
+            var shim = targets[i % targets.Length].Shim<IThreadSafeShim>()!;
+            Assert.AreEqual("A", shim.Value);
+        });
+    }
+
+    [TestMethod]
+    public void Enumerable_extension_shims_each_element()
+    {
+        var items = new[]
+        {
+            new ThreadSafeTargetA(),
+            new ThreadSafeTargetA()
+        };
+
+        var shims = items.Shim<IThreadSafeShim>()!;
+        var list = new List<IThreadSafeShim?>();
+        foreach (var s in shims)
+        {
+            list.Add(s);
+        }
+
+        Assert.HasCount(2, list);
+        Assert.AreEqual("A", list[0]!.Value);
+        Assert.AreEqual("A", list[1]!.Value);
+    }
 }

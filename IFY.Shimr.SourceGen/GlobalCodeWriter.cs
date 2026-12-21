@@ -92,6 +92,15 @@ namespace {EXT_NAMESPACE}
         }}}}
 
         /// <summary>
+        /// Shim a collection of <see cref=""object""/> instances to <typeparamref name=""TInterface""/>.
+        /// </summary>
+        {{0}}[return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(instances))]
+        public static System.Collections.Generic.IEnumerable<TInterface{{2}}>{{2}} Shim<TInterface>(this System.Collections.Generic.IEnumerable<object>{{2}} instances) where TInterface : class
+        {{{{
+            return instances?.Select(i => i.Shim<TInterface>());
+        }}}}
+
+        /// <summary>
         /// Recast shims to original type.
         /// No type-safety checks. Must already be <typeparamref name=""T""/> or be <see cref=""IShim""/> of <typeparamref name=""T""/>.
         /// </summary>

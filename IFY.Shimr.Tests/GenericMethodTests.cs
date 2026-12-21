@@ -166,4 +166,75 @@ public class GenericMethodTests
         Assert.IsTrue(inst.WasCalled);
         Assert.IsTrue(res.ContainsKey(val));
     }
+
+    public class ConstraintTarget
+    {
+        public T CreateAndCompare<T>()
+            where T : class, IComparable, new()
+        {
+            return new T();
+        }
+
+        public int SizeOfUnmanaged<T>(T value)
+            where T : unmanaged
+        {
+            return value.GetHashCode();
+        }
+    }
+
+    public interface IConstraintShim
+    {
+        T CreateAndCompare<T>()
+            where T : class, IComparable, new();
+
+        int SizeOfUnmanaged<T>(T value)
+            where T : unmanaged;
+    }
+
+    public class ComparableNew : IComparable
+    {
+        public int Value { get; set; }
+        public int CompareTo(object? obj) => 0;
+    }
+
+#if SHIMR_SG // Dynamic IL emit throws InvalidProgramException on unmanaged constraint
+    [TestMethod]
+    public void Generic_method_with_new_and_class_constraints_compiles_and_runs()
+    {
+        var target = new ConstraintTarget();
+        var shim = target.Shim<IConstraintShim>()!;
+
+        var created = shim.CreateAndCompare<ComparableNew>();
+        Assert.IsNotNull(created);
+        Assert.AreEqual(42.GetHashCode(), shim.SizeOfUnmanaged(42));
+    }
+#endif
+
+    public class GenericPairTarget<TKey, TValue>
+    {
+        public GenericPairTarget(TKey key, TValue value)
+        {
+            Key = key;
+            Value = value;
+        }
+
+        public TKey Key { get; }
+        public TValue Value { get; }
+    }
+
+    public interface IGenericPairShim<TKey, TValue>
+    {
+        TKey Key { get; }
+        TValue Value { get; }
+    }
+
+    [TestMethod]
+    public void Multi_type_parameter_generic_shim_works()
+    {
+        var target = new GenericPairTarget<string, int>("answer", 42);
+        var shim = target.Shim<IGenericPairShim<string, int>>()!;
+
+        Assert.AreEqual("answer", shim.Key);
+        Assert.AreEqual(42, shim.Value);
+    }
 }
