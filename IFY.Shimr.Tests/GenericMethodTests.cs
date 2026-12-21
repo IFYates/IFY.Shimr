@@ -197,7 +197,6 @@ public class GenericMethodTests
         public int CompareTo(object? obj) => 0;
     }
 
-#if SHIMR_SG // Dynamic IL emit throws InvalidProgramException on unmanaged constraint
     [TestMethod]
     public void Generic_method_with_new_and_class_constraints_compiles_and_runs()
     {
@@ -208,7 +207,6 @@ public class GenericMethodTests
         Assert.IsNotNull(created);
         Assert.AreEqual(42.GetHashCode(), shim.SizeOfUnmanaged(42));
     }
-#endif
 
     public class GenericPairTarget<TKey, TValue>
     {

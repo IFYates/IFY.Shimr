@@ -36,9 +36,14 @@ internal static class TypeHelpers
         {
             var propInfos = mi.DeclaringType.GetProperties()
                 .Where(p => p.Name == mi.Name[4..]).ToArray();
-            if (propInfos.Length > 1 && mi.GetParameters().Any())
+            if (propInfos.Length > 1)
             {
-                propInfos = propInfos.Where(p => p.GetIndexParameters().LastOrDefault()?.ParameterType == mi.GetParameters().Last().ParameterType).ToArray();
+                var methodParams = mi.GetParameters();
+                var indexParamCount = mi.Name.StartsWith("set_") ? methodParams.Length - 1 : methodParams.Length;
+                var indexParamTypes = methodParams.Take(indexParamCount).Select(p => p.ParameterType).ToArray();
+                propInfos = propInfos
+                    .Where(p => p.GetIndexParameters().Select(ip => ip.ParameterType).SequenceEqual(indexParamTypes))
+                    .ToArray();
             }
 
             attr = propInfos.Single().GetCustomAttribute<TAttribute>(false);

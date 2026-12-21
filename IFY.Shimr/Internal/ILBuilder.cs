@@ -118,6 +118,17 @@ internal static class ILBuilder
                 methodGenPars[i].SetBaseTypeConstraint(genParams[i].BaseType.RebuildGenericType(methodGenPars));
                 methodGenPars[i].SetGenericParameterAttributes(genParams[i].GenericParameterAttributes);
                 methodGenPars[i].SetInterfaceConstraints(interfaces.Select(i => i.RebuildGenericType(methodGenPars)).ToArray());
+                foreach (var attr in genParams[i].GetCustomAttributesData())
+                {
+                    if (attr.AttributeType.FullName == "System.Runtime.CompilerServices.IsUnmanagedAttribute")
+                    {
+                        var ctor = attr.AttributeType.GetConstructor([]);
+                        if (ctor != null)
+                        {
+                            methodGenPars[i].SetCustomAttribute(new CustomAttributeBuilder(ctor, []));
+                        }
+                    }
+                }
             }
 
             // Resolve T in parameter(s)
@@ -134,7 +145,8 @@ internal static class ILBuilder
     public static void EmitTypeShim(this ILGenerator impl, Type fromType, Type resultType)
     {
         if (fromType == typeof(void) || resultType == typeof(void)
-            || fromType.IsEquivalentGenericMethodType(resultType))
+            || fromType.IsEquivalentGenericMethodType(resultType)
+            || (!fromType.IsValueType && resultType.IsAssignableFrom(fromType)))
         {
             return;
         }
@@ -159,7 +171,8 @@ internal static class ILBuilder
 
     public static void EmitTypeUnshim(this ILGenerator impl, Type shimType, Type realType)
     {
-        if (shimType == realType || shimType == typeof(void) || realType == typeof(void))
+        if (shimType == realType || shimType == typeof(void) || realType == typeof(void)
+            || shimType.IsEquivalentGenericMethodType(realType))
         {
             return;
         }
@@ -320,6 +333,12 @@ internal static class ILBuilder
         resolveParameters(impl, proxyImplementation, binding.InterfaceMethod);
         impl.Emit(OpCodes.Call, proxyImplementation);
         impl.EmitTypeShim(proxyImplementation.ReturnType, binding.InterfaceMethod.ReturnType);
+        LocalBuilder? resultLocal = null;
+        if (binding.InterfaceMethod.ReturnType != typeof(void))
+        {
+            resultLocal = impl.DeclareLocal(binding.InterfaceMethod.ReturnType);
+            impl.Stloc(resultLocal.LocalIndex);
+        }
 
         // Unset proxy context
         impl.BeginFinallyBlock();
@@ -328,6 +347,10 @@ internal static class ILBuilder
         impl.Emit(OpCodes.Stfld, proxyField);
         impl.EndExceptionBlock();
 
+        if (resultLocal != null)
+        {
+            impl.Ldloc(resultLocal.LocalIndex);
+        }
         impl.Emit(OpCodes.Ret);
     }
 

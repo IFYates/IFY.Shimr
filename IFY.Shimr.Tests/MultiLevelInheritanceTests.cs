@@ -145,7 +145,6 @@ public class MultiLevelInheritanceTests
         GrandParent GetItem();
     }
 
-#if SHIMR_SG // Dynamic ShimBinding rejects assignable base-class return types
     [TestMethod]
     public void Multi_level_base_class_return_type_matches_without_shimming()
     {
@@ -156,5 +155,4 @@ public class MultiLevelInheritanceTests
 
         Assert.IsInstanceOfType<Child>(item);
     }
-#endif
 }

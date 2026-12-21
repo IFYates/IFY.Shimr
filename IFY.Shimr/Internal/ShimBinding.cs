@@ -185,8 +185,9 @@ internal class ShimBinding(MethodInfo interfaceMethod)
             ImplementedMember = methodInfo;
         }
 
-        // Can only override with an interface
+        // Can only override with an interface (unless directly assignable to a non-object base class)
         if (implReturnType != null && !InterfaceMethod.ReturnType.IsEquivalentGenericMethodType(implReturnType)
+            && (InterfaceMethod.ReturnType == typeof(object) || !InterfaceMethod.ReturnType.IsAssignableFrom(implReturnType))
             && !InterfaceMethod.ReturnType.IsInterface && !InterfaceMethod.ReturnType.ResolveType().IsInterface)
         {
             throw new NotSupportedException($"Shimmed return type ({InterfaceMethod.ReturnType.FullName}) must be an interface, on member: {InterfaceMethod.DeclaringType.FullName}.{reflectMember.Name}");

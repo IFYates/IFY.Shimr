@@ -627,7 +627,6 @@ public class ExtendedFunctionalityTests_Method
         string Format(int input);
     }
 
-#if SHIMR_SG // Dynamic IL emit throws InvalidProgramException on non-void recursive proxy
     [TestMethod]
     public void Overloaded_recursive_proxy_methods_with_different_param_names_work()
     {
@@ -637,5 +636,4 @@ public class ExtendedFunctionalityTests_Method
         Assert.AreEqual("S:hi", shim.Format("hi"));
         Assert.AreEqual("I:7", shim.Format(7));
     }
-#endif
 }
