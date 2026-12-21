@@ -8,6 +8,15 @@ namespace IFY.Shimr;
 /// <summary>
 /// Mark a shim member as being a proxy to an implementation elsewhere.
 /// </summary>
+/// <example>
+/// <code>
+/// public interface ITarget
+/// {
+///     [ShimProxy(typeof(TargetHelpers), ProxyBehaviour.Override)]
+///     string Format(string input);
+/// }
+/// </code>
+/// </example>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Property, AllowMultiple = false)]
 public class ShimProxyAttribute(Type implementationType, string implementationName, ProxyBehaviour behaviour) : Attribute
 {

@@ -151,6 +151,17 @@
             <summary>
             Mark a method as being a shim of a constructor.
             </summary>
+            <example>
+            <code>
+            public interface ITestFactory
+            {
+                [ConstructorShim(typeof(TestClass))]
+                ITestClass Create(string arg);
+            }
+            var factory = ShimBuilder.Create&lt;ITestFactory&gt;();
+            ITestClass inst = factory.Create("hello");
+            </code>
+            </example>
         </member>
         <member name="M:IFY.Shimr.ConstructorShimAttribute.#ctor">
             <summary>
@@ -198,9 +209,21 @@
             </summary>
         </member>
         <member name="T:IFY.Shimr.ShimAttribute">
-            <summary>
-            Mark a member type as explicitly shimming an item with a different name.
-            </summary>
+             <summary>
+             Mark a member type as explicitly shimming an item with a different name.
+             </summary>
+             <example>
+             <code>
+             public interface IFacade
+             {
+                 [Shim("LibrarySpecificName")]
+                 string CommonName();
+            
+                 [Shim(typeof(IBaseInterface), "Value")]
+                 string BaseValue { get; }
+             }
+             </code>
+             </example>
         </member>
         <member name="P:IFY.Shimr.ShimAttribute.DefinitionType">
             <summary>
@@ -235,11 +258,29 @@
             <summary>
             Mark a shim member as being a proxy to an implementation elsewhere.
             </summary>
+            <example>
+            <code>
+            public interface ITarget
+            {
+                [ShimProxy(typeof(TargetHelpers), ProxyBehaviour.Override)]
+                string Format(string input);
+            }
+            </code>
+            </example>
         </member>
         <member name="M:IFY.Shimr.ShimProxyAttribute.#ctor(System.Type,System.String,IFY.Shimr.ProxyBehaviour)">
             <summary>
             Mark a shim member as being a proxy to an implementation elsewhere.
             </summary>
+            <example>
+            <code>
+            public interface ITarget
+            {
+                [ShimProxy(typeof(TargetHelpers), ProxyBehaviour.Override)]
+                string Format(string input);
+            }
+            </code>
+            </example>
         </member>
         <member name="P:IFY.Shimr.ShimProxyAttribute.ImplementationType">
             <summary>
@@ -275,11 +316,31 @@
             <summary>
             Mark individual properties/fields or methods as being static within another type, or the entire interface.
             </summary>
+            <example>
+            <code>
+            [StaticShim(typeof(DateTime))]
+            public interface IDateTimeFactory
+            {
+                IDateTime Now { get; }
+            }
+            var factory = ShimBuilder.Create&lt;IDateTimeFactory&gt;();
+            </code>
+            </example>
         </member>
         <member name="M:IFY.Shimr.StaticShimAttribute.#ctor(System.Type)">
             <summary>
             Mark individual properties/fields or methods as being static within another type, or the entire interface.
             </summary>
+            <example>
+            <code>
+            [StaticShim(typeof(DateTime))]
+            public interface IDateTimeFactory
+            {
+                IDateTime Now { get; }
+            }
+            var factory = ShimBuilder.Create&lt;IDateTimeFactory&gt;();
+            </code>
+            </example>
         </member>
         <member name="P:IFY.Shimr.StaticShimAttribute.TargetType">
             <summary>
@@ -295,11 +356,27 @@
             <summary>
             Mark signature type as being automatically shimmed from real implementation type
             </summary>
+            <example>
+            <code>
+            public interface IClassConverter
+            {
+                IOther Convert([TypeShim(typeof(ConcreteArg))] IArg arg);
+            }
+            </code>
+            </example>
         </member>
         <member name="M:IFY.Shimr.TypeShimAttribute.#ctor(System.Type)">
             <summary>
             Mark signature type as being automatically shimmed from real implementation type
             </summary>
+            <example>
+            <code>
+            public interface IClassConverter
+            {
+                IOther Convert([TypeShim(typeof(ConcreteArg))] IArg arg);
+            }
+            </code>
+            </example>
         </member>
         <member name="P:IFY.Shimr.TypeShimAttribute.RealType">
             <summary>

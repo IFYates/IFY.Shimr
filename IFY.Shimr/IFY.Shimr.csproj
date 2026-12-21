@@ -27,6 +27,7 @@
 [v1.6.9] New namespace for extension methods</PackageReleaseNotes>
         <Copyright>(c) IFYates</Copyright>
         <Description>Utility for creating a dynamic object facade/proxy to allow for using an object as an interface that it does not explicitly implement.</Description>
+        <PackageTags>shim;facade;proxy;adapter;duck-typing;interface;mocking;unit-testing;dependency-injection</PackageTags>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <DocumentationFile>IFY.Shimr.xml</DocumentationFile>
     </PropertyGroup>

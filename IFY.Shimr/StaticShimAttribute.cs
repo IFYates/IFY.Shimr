@@ -7,6 +7,16 @@ namespace IFY.Shimr;
 /// <summary>
 /// Mark individual properties/fields or methods as being static within another type, or the entire interface.
 /// </summary>
+/// <example>
+/// <code>
+/// [StaticShim(typeof(DateTime))]
+/// public interface IDateTimeFactory
+/// {
+///     IDateTime Now { get; }
+/// }
+/// var factory = ShimBuilder.Create&lt;IDateTimeFactory&gt;();
+/// </code>
+/// </example>
 [AttributeUsage(AttributeTargets.Interface | AttributeTargets.Property | AttributeTargets.Method, AllowMultiple = false)]
 public class StaticShimAttribute(Type targetType) : Attribute
 {

@@ -7,6 +7,14 @@ namespace IFY.Shimr;
 /// <summary>
 /// Mark signature type as being automatically shimmed from real implementation type
 /// </summary>
+/// <example>
+/// <code>
+/// public interface IClassConverter
+/// {
+///     IOther Convert([TypeShim(typeof(ConcreteArg))] IArg arg);
+/// }
+/// </code>
+/// </example>
 [AttributeUsage(AttributeTargets.Parameter, AllowMultiple = false)]
 public class TypeShimAttribute(Type realType) : Attribute
 {

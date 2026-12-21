@@ -30,6 +30,11 @@ public static class ObjectExtensions
     /// Use a shim to make the given object look like the required type.
     /// Result will also implement <see cref="IShim"/>.
     /// </summary>
+    /// <example>
+    /// <code>
+    /// ITest facade = new TestClass().Shim&lt;ITest&gt;();
+    /// </code>
+    /// </example>
     [return: NotNullIfNotNull(nameof(inst))]
     public static TInterface? Shim<TInterface>(this object? inst)
         where TInterface : class

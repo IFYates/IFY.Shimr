@@ -63,6 +63,54 @@ TestClass originalObject = ShimBuilder.Unshim<TestClass>(forcedCast);
 
 The wiki contains lots more examples and detailed coverage of usage.
 
+## When to use Shimr
+* **Use Shimr** when you need an interface over a sealed, static, or third-party class (including BCL types like `DateTime`, `Directory`, `Thread`) for dependency injection and unit testing — without hand-writing boilerplate wrapper classes.
+* **Don't use Shimr** when you own the concrete type and can simply implement the interface directly.
+
+## Runtime vs SourceGen
+
+| Feature | `IFY.Shimr` (Runtime) | `IFY.Shimr.SourceGen` |
+| --- | --- | --- |
+| Resolution timing | Runtime (IL emit) | Compile-time (Roslyn source generator) |
+| Type used for binding | Actual runtime type of instance | Compile-time type of expression |
+| AOT / trimming friendly | No (`Reflection.Emit`) | Yes |
+
+## Quick recipes
+
+```csharp
+using IFY.Shimr;
+using IFY.Shimr.Extensions;
+
+// 1. Instance shim + unshim
+ITest facade = new TestClass().Shim<ITest>();
+TestClass original = (TestClass)((IShim)facade).Unshim();
+
+// 2. Rename or disambiguate a member
+public interface IFacade {
+    [Shim("LibrarySpecificName")] string CommonName();
+    [Shim(typeof(IBaseInterface), "Value")] string BaseValue { get; }
+}
+
+// 3. Auto-unshim parameter / auto-shim return
+public interface IConverter {
+    IOther Convert([TypeShim(typeof(ConcreteArg))] IArg arg);
+}
+
+// 4. Static members & constructors
+[StaticShim(typeof(TestClass))]
+public interface ITestFactory {
+    ITest Instance { get; }
+    [ConstructorShim] ITest Create(string arg);
+}
+ITestFactory factory = ShimBuilder.Create<ITestFactory>();
+
+// 5. Redirect or override a member with a helper
+public interface ITarget {
+    [ShimProxy(typeof(TargetHelpers), ProxyBehaviour.Override)]
+    string Format(string input);
+}
+```
+
 ## Breaking changes
 See the [breaking change wiki](https://github.com/IFYates/IFY.Shimr/wiki/Breaking-changes).
 

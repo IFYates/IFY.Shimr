@@ -7,6 +7,18 @@ namespace IFY.Shimr;
 /// <summary>
 /// Mark a member type as explicitly shimming an item with a different name.
 /// </summary>
+/// <example>
+/// <code>
+/// public interface IFacade
+/// {
+///     [Shim("LibrarySpecificName")]
+///     string CommonName();
+///
+///     [Shim(typeof(IBaseInterface), "Value")]
+///     string BaseValue { get; }
+/// }
+/// </code>
+/// </example>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Property, AllowMultiple = false)]
 public class ShimAttribute : Attribute
 {

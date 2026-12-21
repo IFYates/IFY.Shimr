@@ -7,6 +7,17 @@ namespace IFY.Shimr;
 /// <summary>
 /// Mark a method as being a shim of a constructor.
 /// </summary>
+/// <example>
+/// <code>
+/// public interface ITestFactory
+/// {
+///     [ConstructorShim(typeof(TestClass))]
+///     ITestClass Create(string arg);
+/// }
+/// var factory = ShimBuilder.Create&lt;ITestFactory&gt;();
+/// ITestClass inst = factory.Create("hello");
+/// </code>
+/// </example>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
 public class ConstructorShimAttribute : StaticShimAttribute
 {
